@@ -1,0 +1,29 @@
+{
+  "name": "settlers-of-frc",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Free, open-source Colonist-inspired Discord Activity multiplayer board game with all modes unlocked.",
+  "workspaces": [
+    "shared",
+    "server",
+    "client"
+  ],
+  "scripts": {
+    "build:shared": "npm run build -w shared",
+    "build:server": "npm run build -w server",
+    "build:client": "npm run build -w client",
+    "build": "npm run build:shared && npm run build:server && npm run build:client",
+    "dev:server": "npm run dev -w server",
+    "dev:client": "npm run dev -w client",
+    "dev": "npm run build:shared && concurrently -k -n server,client -c blue,green \"npm run dev:server\" \"npm run dev:client\"",
+    "start": "npm run start -w server",
+    "typecheck": "npm run build:shared && npm run typecheck -w server && npm run typecheck -w client"
+  },
+  "devDependencies": {
+    "concurrently": "^8.2.2",
+    "typescript": "^5.5.4"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}
