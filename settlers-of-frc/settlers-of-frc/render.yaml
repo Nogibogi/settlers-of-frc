@@ -1,0 +1,22 @@
+services:
+  - type: web
+    name: settlers-of-frc
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: PORT
+        value: "3001"
+      - key: NODE_ENV
+        value: production
+      - key: CORS_ORIGIN
+        value: "*"
+      # Fill these in Render Dashboard -> Environment (kept secret, not committed to Git)
+      - key: DISCORD_CLIENT_ID
+        sync: false
+      - key: DISCORD_CLIENT_SECRET
+        sync: false
+      - key: VITE_DISCORD_CLIENT_ID
+        sync: false
