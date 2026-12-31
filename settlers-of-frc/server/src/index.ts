@@ -75,7 +75,7 @@ app.post('/api/token', async (req, res) => {
         code,
       }),
     });
-    const data = await response.json();
+    const data = (await response.json()) as { access_token?: string; [key: string]: unknown };
     if (!response.ok) {
       res.status(response.status).json(data);
       return;
