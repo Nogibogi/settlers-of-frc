@@ -58,6 +58,7 @@ export interface GameConfig {
   diceMode: DiceMode;
   draftMode: DraftMode;
   friendlyRobber: boolean;
+  hideBankCards?: boolean;
   specialBuildPhase: boolean; // 5-6p expansion
   enableSeafarers: boolean;
   enableCitiesKnights: boolean;

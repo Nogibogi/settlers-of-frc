@@ -47,13 +47,13 @@ export const MAP_CATALOG: Record<GameMode, MapDefinition[]> = {
     { id: 'exp_frontier', mode: 'expansion', nameHe: 'הספר הפראי', nameEn: 'Wild Frontier', icon: '🏔️', radius: 3, shape: 'frontier', extraGold: 2 },
   ],
   seafarers: [
-    { id: 'sf_four_islands', mode: 'seafarers', nameHe: 'ארבעת האיים', nameEn: 'Four Islands', icon: '🏝️', radius: 3, shape: 'four_islands', extraGold: 2 },
-    { id: 'sf_archipelago', mode: 'seafarers', nameHe: 'ארכיפלג', nameEn: 'Archipelago', icon: '⛵', radius: 3, shape: 'archipelago', extraGold: 2 },
-    { id: 'sf_fog_islands', mode: 'seafarers', nameHe: 'איי הערפל', nameEn: 'Fog Islands', icon: '☁️', radius: 3, shape: 'fog_islands', fogCount: 8, extraGold: 2 },
-    { id: 'sf_gold_reef', mode: 'seafarers', nameHe: 'שונית הזהב', nameEn: 'Gold Reef', icon: '🪙', radius: 3, shape: 'gold_reef', extraGold: 5 },
-    { id: 'sf_twin_shores', mode: 'seafarers', nameHe: 'חופים תאומים', nameEn: 'Twin Shores', icon: '🧭', radius: 3, shape: 'twin', extraGold: 1 },
-    { id: 'sf_atoll', mode: 'seafarers', nameHe: 'אטול טבעתי', nameEn: 'Coral Atoll', icon: '🐚', radius: 3, shape: 'atoll', extraGold: 2 },
-    { id: 'sf_pirate_cove', mode: 'seafarers', nameHe: 'מפרץ הפיראטים', nameEn: 'Pirate Cove', icon: '🏴‍☠️', radius: 3, shape: 'pirate_cove', extraGold: 3, fogCount: 4 },
+    { id: 'sf_four_islands', mode: 'seafarers', nameHe: 'ארבעת האיים', nameEn: 'Four Islands', icon: '🏝️', radius: 4, shape: 'four_islands', extraGold: 2 },
+    { id: 'sf_archipelago', mode: 'seafarers', nameHe: 'ארכיפלג', nameEn: 'Archipelago', icon: '⛵', radius: 4, shape: 'archipelago', extraGold: 3 },
+    { id: 'sf_fog_islands', mode: 'seafarers', nameHe: 'איי הערפל', nameEn: 'Fog Islands', icon: '☁️', radius: 4, shape: 'fog_islands', fogCount: 10, extraGold: 3 },
+    { id: 'sf_gold_reef', mode: 'seafarers', nameHe: 'שונית הזהב', nameEn: 'Gold Reef', icon: '🪙', radius: 4, shape: 'gold_reef', extraGold: 6 },
+    { id: 'sf_twin_shores', mode: 'seafarers', nameHe: 'שישה איים', nameEn: 'Six Isles', icon: '🧭', radius: 4, shape: 'twin', extraGold: 3 },
+    { id: 'sf_atoll', mode: 'seafarers', nameHe: 'אטול אלמוגים', nameEn: 'Coral Atoll', icon: '🐚', radius: 4, shape: 'atoll', extraGold: 3 },
+    { id: 'sf_pirate_cove', mode: 'seafarers', nameHe: 'מפרץ הפיראטים', nameEn: 'Pirate Cove', icon: '🏴‍☠️', radius: 4, shape: 'pirate_cove', extraGold: 4, fogCount: 5 },
   ],
   cities_knights: [
     { id: 'ck_classic', mode: 'cities_knights', nameHe: 'ממלכה קלאסית', nameEn: 'Classic Kingdom', icon: '🏰', radius: 2, shape: 'classic' },
@@ -206,31 +206,57 @@ function classifyHexRole(
       if (r === 2 && Math.abs(q) <= 1) return 'water';
       return 'land';
     case 'four_islands': {
-      const isChannel = q === 0 || r === 0;
-      if (isChannel) return 'water';
-      return dist <= radius ? 'land' : 'water';
-    }
-    case 'archipelago':
+      // 4 distinct corner islands + tiny center gold isle separated by wide sea channels
       if (dist === 0) return 'gold';
-      if ((Math.abs(q) + Math.abs(r)) % 2 === 0 && dist <= radius) return 'land';
+      if (dist === 1) return 'water';
+      if (q === 0 || r === 0 || s === 0) return 'water';
+      if (dist >= 2 && dist <= radius) return 'land';
       return 'water';
-    case 'fog_islands':
-      if (dist <= 1) return 'land';
-      if (dist === 2) return (q + r) % 2 === 0 ? 'fog' : 'water';
-      return Math.abs(q * 3 + r * 5) % 3 === 0 ? 'fog' : 'water';
-    case 'gold_reef':
-      if (dist === 0) return 'water';
-      if (dist === 2 && (q === 0 || r === 0 || s === 0)) return 'gold';
-      if (dist === 2) return 'water';
-      return 'land';
-    case 'atoll':
+    }
+    case 'archipelago': {
+      // 6+ distinct outer island clusters around a central sea
+      if (dist === 0) return 'gold';
+      if (dist === 1) return 'water';
+      if (dist === 2 && (q === 0 || r === 0 || s === 0)) return 'land';
+      if (dist === 3 && Math.abs(q - r) % 2 === 1) return 'land';
+      if (dist === 4 && (q % 2 === 0 && r % 2 === 0)) return 'gold';
+      return 'water';
+    }
+    case 'fog_islands': {
+      // Two home islands separated by a sea of mysterious fog hexes
+      if ((q === -2 && r >= 0 && r <= 2) || (q === -3 && r >= 1 && r <= 2)) return 'land';
+      if ((q === 2 && r >= -2 && r <= 0) || (q === 3 && r >= -2 && r <= -1)) return 'land';
+      if (Math.abs(q) <= 1 && dist <= 3 && (q + r) % 2 === 0) return 'fog';
+      if (dist === 4 && (Math.abs(q) === 2 || Math.abs(r) === 2)) return 'gold';
+      return 'water';
+    }
+    case 'gold_reef': {
+      // Outer ring of gold treasure islets surrounding 3 inner islands
+      if (dist === 0) return 'gold';
+      if (dist === 1) return 'water';
+      if (dist === 2 && (Math.abs(q) === 2 || Math.abs(r) === 2 || Math.abs(s) === 2) && (q === 0 || r === 0 || s === 0)) return 'land';
+      if (dist === 3 && (q === 0 || r === 0 || s === 0)) return 'gold';
+      if (dist === 4 && (q === -2 || q === 2) && (r === -2 || r === 2 || r === 0)) return 'gold';
+      return 'water';
+    }
+    case 'atoll': {
+      // Lagoon ring broken into 3 curving coral islands + outer fog islets
       if (dist <= 1) return 'water';
+      if (dist === 2 && (q === 0 && r === 2 || q === 2 && r === -2 || q === -2 && r === 0)) return 'water';
       if (dist === 2) return 'land';
-      return (q + r) % 3 === 0 ? 'gold' : 'water';
-    case 'pirate_cove':
-      if (q === 0 && r >= -1 && r <= 1) return 'water';
-      if (dist === radius && (Math.abs(q) === radius || Math.abs(r) === radius)) return 'fog';
-      return 'land';
+      if (dist === 3 && (q === 0 || r === 0 || s === 0)) return 'land';
+      if (dist === 4 && (q === 0 || r === 0 || s === 0)) return 'gold';
+      return 'water';
+    }
+    case 'pirate_cove': {
+      // Horseshoe mainland + scattered outer pirate & fog islands
+      if (q === 0 && r >= -2 && r <= 1) return 'water';
+      if (dist <= 2 && !(q === 0 && r <= 1)) return 'land';
+      if (dist === 3 && Math.abs(q + r) === 3) return 'land';
+      if (dist === 4 && (q === -4 || q === 4 || r === -4 || r === 4) && (q + r) % 2 === 0) return 'fog';
+      if (dist === 3 && q === 0 && r === 3) return 'gold';
+      return 'water';
+    }
     default:
       return 'land';
   }
