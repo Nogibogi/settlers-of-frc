@@ -128,11 +128,13 @@ export const PlayerPanel: React.FC<PlayerPanelProps> = ({ state, myPlayerId, lan
         );
       })}
 
-      {/* Bank summary card like Colonist */}
-      <div className="card" style={{ padding: '9px 11px', fontSize: 12, display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontWeight: 700 }}>
-        <span style={{ color: 'var(--text-secondary)' }}>📜 {t(lang, 'action.dev_card')}</span>
-        <span style={{ color: '#f5b942' }}>{state.devDeck.length}</span>
-      </div>
+      {/* Bank summary card (respects Hide Bank Cards house rule) */}
+      {!state.config.hideBankCards && (
+        <div className="card" style={{ padding: '9px 11px', fontSize: 12, display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontWeight: 700 }}>
+          <span style={{ color: 'var(--text-secondary)' }}>📜 {t(lang, 'action.dev_card')}</span>
+          <span style={{ color: '#f5b942' }}>{state.devDeck.length}</span>
+        </div>
+      )}
 
       {state.config.enableCitiesKnights && (
         <div className="card" style={{ padding: '9px 11px', fontSize: 12, display: 'flex', flexDirection: 'column', gap: 5 }}>

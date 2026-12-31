@@ -18,19 +18,19 @@ interface MapPreviewProps {
   className?: string;
 }
 
-const PREVIEW_COLORS: Record<TileTerrain, string> = {
-  wood: '#257046',
-  brick: '#be5239',
-  sheep: '#7ec04a',
-  wheat: '#e5b83b',
-  ore: '#6d7c8e',
-  desert: '#dfc594',
-  gold: '#f7c93c',
-  water: '#1e6ca6',
-  fog: '#475569',
+const GRAD: Record<TileTerrain, [string, string, string]> = {
+  wood: ['#2e8554', '#1d5d38', '#144127'],
+  brick: ['#cf5f44', '#a8432b', '#7e2f1e'],
+  sheep: ['#90cc58', '#6ea83b', '#508025'],
+  wheat: ['#f6cb52', '#d9a429', '#b27f14'],
+  ore: ['#8596a8', '#606f80', '#445160'],
+  desert: ['#ead3a5', '#d2b67e', '#b3955d'],
+  gold: ['#fbd455', '#d9a520', '#a6790d'],
+  water: ['#3290d1', '#216ca3', '#154b76'],
+  fog: ['#56657a', '#38465a', '#212b38'],
 };
 
-const HEX_R = 16;
+const HEX_R = 22;
 
 function hashStringToSeed(str: string): number {
   let h = 2166136261;
@@ -41,10 +41,85 @@ function hashStringToSeed(str: string): number {
   return Math.abs(h >>> 0);
 }
 
-/**
- * Generates and renders a REAL miniature SVG preview of any map in the catalog
- * directly from the shared board generator — zero fake placeholders or emojis.
- */
+const MiniArt: React.FC<{ terrain: TileTerrain; x: number; y: number; hasNum: boolean }> = ({
+  terrain,
+  x,
+  y,
+  hasNum,
+}) => {
+  const dy = hasNum ? -7 : 0;
+  switch (terrain) {
+    case 'wood':
+      return (
+        <g transform={`translate(${x}, ${y + dy})`}>
+          <polygon points="-6,4 -3,-4 0,4" fill="#154428" />
+          <polygon points="0,4 3,-4 6,4" fill="#154428" />
+          <polygon points="-3.5,5 0,-6 3.5,5" fill="#277944" />
+        </g>
+      );
+    case 'brick':
+      return (
+        <g transform={`translate(${x}, ${y + dy})`}>
+          <rect x="-5.5" y="-3" width="5" height="2.6" rx="0.4" fill="#e57d64" />
+          <rect x="0.5" y="-3" width="5" height="2.6" rx="0.4" fill="#dc6a50" />
+          <rect x="-3" y="0.5" width="6" height="2.6" rx="0.4" fill="#b94832" />
+        </g>
+      );
+    case 'sheep':
+      return (
+        <g transform={`translate(${x}, ${y + dy})`}>
+          <ellipse cx="-1" cy="0" rx="5" ry="3.2" fill="#f8fafc" />
+          <circle cx="4" cy="-0.5" r="1.6" fill="#334155" />
+        </g>
+      );
+    case 'wheat':
+      return (
+        <g transform={`translate(${x}, ${y + dy})`}>
+          <line x1="-3" y1="4" x2="-3" y2="-4" stroke="#92400e" strokeWidth="1.2" />
+          <line x1="0" y1="4" x2="0" y2="-5" stroke="#fef08a" strokeWidth="1.6" />
+          <line x1="3" y1="4" x2="3" y2="-4" stroke="#92400e" strokeWidth="1.2" />
+        </g>
+      );
+    case 'ore':
+      return (
+        <g transform={`translate(${x}, ${y + dy})`}>
+          <polygon points="-7,4 -2,-5 3,4" fill="#475569" />
+          <polygon points="-2,-5 0,-1.5 -3.5,-1.5" fill="#f1f5f9" />
+          <polygon points="-1,4 3.5,-3.5 7.5,4" fill="#64748b" />
+        </g>
+      );
+    case 'gold':
+      return (
+        <g transform={`translate(${x}, ${y + dy})`}>
+          <polygon points="-5,3 -3,-2.5 3,-2.5 5,3" fill="#fef08a" stroke="#92400e" strokeWidth="0.7" />
+        </g>
+      );
+    case 'desert':
+      return (
+        <g transform={`translate(${x}, ${y})`}>
+          <path d="M-8,4 Q-2,-2 4,4 Q7,1 9,4 Z" fill="#c7a970" />
+          <line x1="-3" y1="-1" x2="-3" y2="-5" stroke="#2d6a4f" strokeWidth="1.4" />
+        </g>
+      );
+    case 'fog':
+      return (
+        <text
+          x={x}
+          y={y + 0.8}
+          textAnchor="middle"
+          dominantBaseline="middle"
+          fontSize={11}
+          fontWeight={900}
+          fill="#e2e8f0"
+        >
+          ?
+        </text>
+      );
+    default:
+      return null;
+  }
+};
+
 export const MapPreview: React.FC<MapPreviewProps> = ({
   mode,
   mapId,
@@ -54,6 +129,8 @@ export const MapPreview: React.FC<MapPreviewProps> = ({
   showNumbers = false,
   className,
 }) => {
+  const uid = useMemo(() => `mp-${mode}-${mapId}-${seed ?? 'd'}`, [mode, mapId, seed]);
+
   const board = useMemo(() => {
     const cfg = defaultConfig(mode);
     cfg.mapId = mapId;
@@ -70,12 +147,12 @@ export const MapPreview: React.FC<MapPreviewProps> = ({
     let maxY = -Infinity;
     for (const h of hexList) {
       const { x, y } = axialToPixel(h.q, h.r, HEX_R);
-      minX = Math.min(minX, x - HEX_R * 1.25);
-      maxX = Math.max(maxX, x + HEX_R * 1.25);
-      minY = Math.min(minY, y - HEX_R * 1.25);
-      maxY = Math.max(maxY, y + HEX_R * 1.25);
+      minX = Math.min(minX, x - HEX_R * 1.28);
+      maxX = Math.max(maxX, x + HEX_R * 1.28);
+      minY = Math.min(minY, y - HEX_R * 1.28);
+      maxY = Math.max(maxY, y + HEX_R * 1.28);
     }
-    return `${minX} ${minY} ${Math.max(60, maxX - minX)} ${Math.max(60, maxY - minY)}`;
+    return `${minX} ${minY} ${Math.max(80, maxX - minX)} ${Math.max(80, maxY - minY)}`;
   }, [hexList]);
 
   return (
@@ -87,7 +164,17 @@ export const MapPreview: React.FC<MapPreviewProps> = ({
       preserveAspectRatio="xMidYMid meet"
       style={{ display: 'block' }}
     >
-      {/* Subtle sand/coast halo under land hexes */}
+      <defs>
+        {(Object.keys(GRAD) as TileTerrain[]).map((k) => (
+          <radialGradient key={k} id={`${uid}-${k}`} cx="38%" cy="30%" r="74%">
+            <stop offset="0%" stopColor={GRAD[k][0]} />
+            <stop offset="68%" stopColor={GRAD[k][1]} />
+            <stop offset="100%" stopColor={GRAD[k][2]} />
+          </radialGradient>
+        ))}
+      </defs>
+
+      {/* Coastal sand/foam halo */}
       {hexList
         .filter((h) => h.terrain !== 'water')
         .map((hex) => {
@@ -104,13 +191,13 @@ export const MapPreview: React.FC<MapPreviewProps> = ({
               points={pts}
               fill="#e8d8b5"
               stroke="#e8d8b5"
-              strokeWidth={3.5}
+              strokeWidth={5.2}
               strokeLinejoin="round"
             />
           );
         })}
 
-      {/* Actual hex tiles */}
+      {/* Actual hex tiles with terrain art */}
       {hexList.map((hex) => {
         const pts = hex.vertexIds
           .map((vId) => {
@@ -126,20 +213,28 @@ export const MapPreview: React.FC<MapPreviewProps> = ({
           <g key={hex.id}>
             <polygon
               points={pts}
-              fill={PREVIEW_COLORS[hex.terrain]}
-              stroke={hex.terrain === 'water' ? 'rgba(255,255,255,0.12)' : '#e8d8b5'}
-              strokeWidth={hex.terrain === 'water' ? 0.5 : 1.1}
+              fill={`url(#${uid}-${hex.terrain})`}
+              stroke={hex.terrain === 'water' ? 'rgba(255,255,255,0.14)' : '#e8d8b5'}
+              strokeWidth={hex.terrain === 'water' ? 0.6 : 1.4}
               strokeLinejoin="round"
             />
+            <MiniArt terrain={hex.terrain} x={x} y={y} hasNum={Boolean(showNumbers && hex.number)} />
             {showNumbers && hex.number && (
               <g>
-                <circle cx={x} cy={y} r={5.4} fill="#f8f1e1" stroke={isHot ? '#c0392b' : '#a89268'} strokeWidth={0.7} />
+                <circle
+                  cx={x}
+                  cy={y + 6}
+                  r={6.8}
+                  fill="#f8f1e1"
+                  stroke={isHot ? '#c0392b' : '#b29c73'}
+                  strokeWidth={0.9}
+                />
                 <text
                   x={x}
-                  y={y + 0.4}
+                  y={y + 6.4}
                   textAnchor="middle"
                   dominantBaseline="middle"
-                  fontSize={5.5}
+                  fontSize={6.8}
                   fontWeight={900}
                   fill={isHot ? '#c0392b' : '#1e293b'}
                 >
@@ -147,25 +242,32 @@ export const MapPreview: React.FC<MapPreviewProps> = ({
                 </text>
               </g>
             )}
-            {hex.terrain === 'fog' && (
-              <text
-                x={x}
-                y={y + 0.5}
-                textAnchor="middle"
-                dominantBaseline="middle"
-                fontSize={8}
-                fontWeight={900}
-                fill="#e2e8f0"
-              >
-                ?
-              </text>
-            )}
-            {hex.terrain === 'gold' && !showNumbers && (
-              <circle cx={x} cy={y} r={3.2} fill="#fff7cc" opacity={0.75} />
-            )}
           </g>
         );
       })}
+
+      {/* Mini port docks on large preview */}
+      {showNumbers &&
+        board.ports.map((port) => {
+          const v1 = board.vertices[port.vertexIds[0]];
+          const v2 = board.vertices[port.vertexIds[1]];
+          if (!v1 || !v2) return null;
+          const p1 = vertexIntToPixel(v1.vx, v1.vy, HEX_R);
+          const p2 = vertexIntToPixel(v2.vx, v2.vy, HEX_R);
+          const mx = (p1.x + p2.x) / 2;
+          const my = (p1.y + p2.y) / 2;
+          return (
+            <circle
+              key={port.id}
+              cx={mx}
+              cy={my}
+              r={4.2}
+              fill={port.type === 'any' ? '#f8fafc' : '#fbbf24'}
+              stroke="#0f172a"
+              strokeWidth={0.9}
+            />
+          );
+        })}
     </svg>
   );
 };

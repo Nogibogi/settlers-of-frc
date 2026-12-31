@@ -20,7 +20,7 @@ import { GameLog } from './components/GameLog';
 import { MapPreview } from './components/MapPreview';
 
 export const App: React.FC = () => {
-  const [lang, setLang] = useState<Language>('he');
+  const [lang, setLang] = useState<Language>('en');
   const [muted, setMuted] = useState(soundEngine.isMuted());
   const [volume, setVolume] = useState(soundEngine.getVolume());
   const [playerName, setPlayerName] = useState('');

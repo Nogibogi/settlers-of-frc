@@ -827,3 +827,120 @@ button:not(:disabled):active {
     grid-template-columns: repeat(2, 1fr);
   }
 }
+
+/* ============================================================================
+   Smooth Robber / Pirate Glide & Hop Animations + Interactive Cost Tooltips
+   ============================================================================ */
+
+.pawn-glide {
+  transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+.pawn-hop {
+  animation: pawnHop 0.52s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes pawnHop {
+  0% { transform: translateY(0) scale(1); }
+  40% { transform: translateY(-18px) scale(1.18); }
+  75% { transform: translateY(2px) scale(0.95); }
+  100% { transform: translateY(0) scale(1); }
+}
+
+.dock-btn-wrap {
+  position: relative;
+  display: inline-flex;
+}
+
+.cost-tooltip {
+  position: absolute;
+  bottom: calc(100% + 12px);
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(14, 23, 38, 0.97);
+  border: 1.5px solid rgba(251, 191, 36, 0.55);
+  border-radius: 13px;
+  padding: 10px 12px;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(12px);
+  z-index: 60;
+  pointer-events: none;
+  white-space: nowrap;
+  animation: tooltipPop 0.14s ease-out;
+}
+
+@keyframes tooltipPop {
+  from { opacity: 0; transform: translateX(-50%) translateY(6px) scale(0.96); }
+  to { opacity: 1; transform: translateX(-50%) translateY(0) scale(1); }
+}
+
+.cost-tooltip-title {
+  font-size: 11px;
+  font-weight: 800;
+  color: #fbbf24;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  text-align: center;
+  margin-bottom: 7px;
+}
+
+.cost-tooltip-cards {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.tooltip-card {
+  position: relative;
+  width: 48px;
+  height: 60px;
+  border-radius: 8px;
+  border: 2px solid;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.35);
+}
+
+.tooltip-card.owned {
+  opacity: 1;
+  filter: brightness(1.08);
+  box-shadow: 0 0 12px rgba(74, 222, 128, 0.35);
+}
+
+.tooltip-card.missing {
+  opacity: 0.34;
+  filter: grayscale(0.75) brightness(0.65);
+}
+
+.tooltip-card-label {
+  font-size: 9px;
+  font-weight: 800;
+  color: #f8fafc;
+}
+
+.tooltip-status {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  width: 16px;
+  height: 16px;
+  border-radius: 99px;
+  font-size: 9.5px;
+  font-weight: 900;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1.5px solid #0f172a;
+}
+.tooltip-status.ok {
+  background: #22c55e;
+  color: #052e16;
+}
+.tooltip-status.no {
+  background: #475569;
+  color: #cbd5e1;
+}

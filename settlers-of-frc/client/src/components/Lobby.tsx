@@ -141,7 +141,7 @@ export const Lobby: React.FC<LobbyProps> = ({ state, myPlayerId, lang, onAction,
                     value={state.config.victoryPoints}
                     onChange={(e) => onAction({ type: 'update_config', config: { victoryPoints: Number(e.target.value) } })}
                   >
-                    {[8, 10, 12, 13, 14, 16].map((vp) => (
+                    {Array.from({ length: 18 }, (_, i) => i + 3).map((vp) => (
                       <option key={vp} value={vp}>{vp}</option>
                     ))}
                   </select>
@@ -200,19 +200,10 @@ export const Lobby: React.FC<LobbyProps> = ({ state, myPlayerId, lang, onAction,
                   <input
                     type="checkbox"
                     disabled={!isHost}
-                    checked={state.config.enableSeafarers}
-                    onChange={(e) => onAction({ type: 'update_config', config: { enableSeafarers: e.target.checked } })}
+                    checked={Boolean(state.config.hideBankCards)}
+                    onChange={(e) => onAction({ type: 'update_config', config: { hideBankCards: e.target.checked } })}
                   />
-                  <span>{t(lang, 'cfg.seafarers')}</span>
-                </label>
-                <label className="rule-toggle">
-                  <input
-                    type="checkbox"
-                    disabled={!isHost}
-                    checked={state.config.enableCitiesKnights}
-                    onChange={(e) => onAction({ type: 'update_config', config: { enableCitiesKnights: e.target.checked } })}
-                  />
-                  <span>{t(lang, 'cfg.ck')}</span>
+                  <span>{lang === 'he' ? 'הסתר קלפי בנק' : 'Hide Bank Cards'}</span>
                 </label>
               </div>
             </div>
