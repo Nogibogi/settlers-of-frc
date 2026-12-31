@@ -1,120 +1,84 @@
 import React from 'react';
 import {
+  ALL_RESOURCES,
+  ALL_TRACKS,
+  bankCount,
   getPublicVictoryPoints,
   getTotalVictoryPoints,
+  handSize,
+  knightsOf,
   t,
-  totalCards,
   type GameState,
   type Language,
 } from '@settlers-frc/shared';
+import { ResourceIcon } from './ResourceIcon';
 
-interface PlayerPanelProps {
-  state: GameState;
-  myPlayerId: string;
-  lang: Language;
-}
+const Stat: React.FC<{ label: string; value: React.ReactNode; hot?: boolean }> = ({ label, value, hot }) => (
+  <div className={`stat ${hot ? 'hot' : ''}`}>
+    <b>{value}</b>
+    <small>{label}</small>
+  </div>
+);
 
-export const PlayerPanel: React.FC<PlayerPanelProps> = ({ state, myPlayerId, lang }) => {
+export const PlayerPanel: React.FC<{ state: GameState; myPlayerId: string; lang: Language }> = ({ state, myPlayerId, lang }) => {
   const activeId = state.players[state.currentPlayerIndex]?.id;
+  const ck = state.config.enableCitiesKnights;
 
   return (
-    <div className="side-column">
+    <aside className="players">
       {state.players.map((p) => {
         const isMe = p.id === myPlayerId;
-        const isActive = p.id === activeId;
         const vp = isMe ? getTotalVictoryPoints(state, p.id) : getPublicVictoryPoints(state, p.id);
-        const cards = totalCards(p.resources);
-        const hasRoad = state.longestRoadOwnerId === p.id;
-        const hasArmy = state.largestArmyOwnerId === p.id;
-
+        const strength = knightsOf(state, p.id).reduce((a, v) => a + (v.knight!.active ? v.knight!.level : 0), 0);
         return (
-          <div
-            key={p.id}
-            style={{
-              background: isActive ? 'rgba(59, 130, 246, 0.14)' : 'var(--bg-surface)',
-              border: `1.5px solid ${isActive ? p.color : 'var(--border-subtle)'}`,
-              borderRadius: 12,
-              padding: '10px 12px',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: 6,
-              minWidth: 195,
-              opacity: p.connected ? 1 : 0.6,
-            }}
-          >
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
-                <span
-                  style={{
-                    width: 12,
-                    height: 12,
-                    borderRadius: '50%',
-                    background: p.color,
-                    flexShrink: 0,
-                    boxShadow: isActive ? `0 0 8px ${p.color}` : 'none',
-                  }}
-                />
-                <span style={{ fontWeight: 700, fontSize: 13.5, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                  {p.name}
-                  {isMe && <span style={{ fontSize: 11, color: '#9cb0cc', marginInlineStart: 4 }}>({t(lang, 'player.you')})</span>}
-                  {p.isBot && <span style={{ fontSize: 10, color: '#f5b942', marginInlineStart: 4 }}>[{t(lang, 'player.bot')}]</span>}
-                </span>
-              </div>
-              <div
-                style={{
-                  background: 'rgba(245, 185, 66, 0.15)',
-                  color: '#f5b942',
-                  padding: '2px 8px',
-                  borderRadius: 99,
-                  fontWeight: 800,
-                  fontSize: 12.5,
-                }}
-              >
-                {vp} {t(lang, 'player.vp')}
-              </div>
+          <div key={p.id} className={`player ${p.id === activeId ? 'active' : ''} ${p.connected ? '' : 'away'}`} style={{ '--p': p.color } as React.CSSProperties}>
+            <div className="player-head">
+              {p.avatar ? <img className="avatar" src={p.avatar} alt="" /> : <span className="avatar">{p.name.slice(0, 1).toUpperCase()}</span>}
+              <span className="player-name">
+                {p.name}
+                {isMe && <small> ({t(lang, 'player.you')})</small>}
+                {p.isBot && <small> BOT</small>}
+              </span>
+              <span className="vp" title={t(lang, 'player.vp')} key={vp}>{vp}<small>/{state.config.victoryPoints}</small></span>
             </div>
-
-            <div style={{ display: 'flex', gap: 10, fontSize: 11.5, color: 'var(--text-secondary)', flexWrap: 'wrap' }}>
-              <span>🃏 {cards}</span>
-              <span>🛤️ {p.longestRoadLength}</span>
-              <span>⚔️ {p.knightsPlayed}</span>
-              <span>📜 {p.devCards.filter((c) => !c.played).length}</span>
+            <div className="stats">
+              <Stat label={t(lang, 'player.cards')} value={handSize(p)} />
+              <Stat
+                label={t(lang, ck ? 'hand.progress' : 'hand.dev')}
+                value={ck ? p.progressCards.length : p.devCards.filter((c) => !c.played).length}
+              />
+              <Stat label={t(lang, 'player.roads')} value={p.longestRoadLength} hot={state.longestRoadOwnerId === p.id} />
+              <Stat label={t(lang, 'player.knights')} value={ck ? strength : p.knightsPlayed} hot={state.largestArmyOwnerId === p.id} />
             </div>
-
-            {(hasRoad || hasArmy) && (
-              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                {hasRoad && (
-                  <span style={{ fontSize: 10, padding: '2px 7px', borderRadius: 99, background: '#1e3a5f', color: '#93c5fd', fontWeight: 700 }}>
-                    🏆 {t(lang, 'player.longest_road')}
+            {ck && (
+              <div className="tracks">
+                {ALL_TRACKS.map((track) => (
+                  <span key={track} className={`track-${track}`} title={t(lang, `track.${track}`)}>
+                    {t(lang, `track.${track}`)} {p.improvements[track]}
                   </span>
-                )}
-                {hasArmy && (
-                  <span style={{ fontSize: 10, padding: '2px 7px', borderRadius: 99, background: '#4c1d24', color: '#fca5a5', fontWeight: 700 }}>
-                    🛡️ {t(lang, 'player.largest_army')}
-                  </span>
-                )}
-              </div>
-            )}
-
-            {state.config.enableCitiesKnights && (
-              <div style={{ display: 'flex', gap: 6, fontSize: 10.5, color: '#9cb0cc' }}>
-                <span>T:{p.improvements.trade}</span>
-                <span>P:{p.improvements.politics}</span>
-                <span>S:{p.improvements.science}</span>
+                ))}
               </div>
             )}
           </div>
         );
       })}
 
-      {state.config.enableCitiesKnights && (
-        <div className="card" style={{ padding: 10, fontSize: 12, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <span>⛵ Barbarians</span>
-          <strong style={{ color: state.barbarianPosition >= 5 ? '#ef4444' : '#f5b942' }}>
-            {state.barbarianPosition} / 7
-          </strong>
+      {!state.config.hideBankCards && (
+        <div className="bank">
+          <small>{t(lang, 'bank')}</small>
+          {ALL_RESOURCES.map((r) => (
+            <span key={r}><ResourceIcon type={r} size={18} />{bankCount(state, r)}</span>
+          ))}
+          {!ck && <span><ResourceIcon type="back" size={18} />{state.devDeck.length}</span>}
         </div>
       )}
-    </div>
+
+      {ck && (
+        <div className="barbarians">
+          <small>{t(lang, 'barbarians')}</small>
+          <div>{Array.from({ length: 7 }, (_, i) => <i key={i} className={i < state.barbarianPosition ? 'on' : ''} />)}</div>
+        </div>
+      )}
+    </aside>
   );
 };

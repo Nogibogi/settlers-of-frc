@@ -47,13 +47,13 @@ export const MAP_CATALOG: Record<GameMode, MapDefinition[]> = {
     { id: 'exp_frontier', mode: 'expansion', nameHe: 'הספר הפראי', nameEn: 'Wild Frontier', icon: '🏔️', radius: 3, shape: 'frontier', extraGold: 2 },
   ],
   seafarers: [
-    { id: 'sf_four_islands', mode: 'seafarers', nameHe: 'ארבעת האיים', nameEn: 'Four Islands', icon: '🏝️', radius: 3, shape: 'four_islands', extraGold: 2 },
-    { id: 'sf_archipelago', mode: 'seafarers', nameHe: 'ארכיפלג', nameEn: 'Archipelago', icon: '⛵', radius: 3, shape: 'archipelago', extraGold: 2 },
-    { id: 'sf_fog_islands', mode: 'seafarers', nameHe: 'איי הערפל', nameEn: 'Fog Islands', icon: '☁️', radius: 3, shape: 'fog_islands', fogCount: 8, extraGold: 2 },
-    { id: 'sf_gold_reef', mode: 'seafarers', nameHe: 'שונית הזהב', nameEn: 'Gold Reef', icon: '🪙', radius: 3, shape: 'gold_reef', extraGold: 5 },
-    { id: 'sf_twin_shores', mode: 'seafarers', nameHe: 'חופים תאומים', nameEn: 'Twin Shores', icon: '🧭', radius: 3, shape: 'twin', extraGold: 1 },
-    { id: 'sf_atoll', mode: 'seafarers', nameHe: 'אטול טבעתי', nameEn: 'Coral Atoll', icon: '🐚', radius: 3, shape: 'atoll', extraGold: 2 },
-    { id: 'sf_pirate_cove', mode: 'seafarers', nameHe: 'מפרץ הפיראטים', nameEn: 'Pirate Cove', icon: '🏴‍☠️', radius: 3, shape: 'pirate_cove', extraGold: 3, fogCount: 4 },
+    { id: 'sf_four_islands', mode: 'seafarers', nameHe: 'ארבעת האיים', nameEn: 'Four Islands', icon: '🏝️', radius: 4, shape: 'four_islands', extraGold: 2 },
+    { id: 'sf_archipelago', mode: 'seafarers', nameHe: 'ארכיפלג', nameEn: 'Archipelago', icon: '⛵', radius: 4, shape: 'archipelago', extraGold: 3 },
+    { id: 'sf_fog_islands', mode: 'seafarers', nameHe: 'איי הערפל', nameEn: 'Fog Islands', icon: '☁️', radius: 4, shape: 'fog_islands', fogCount: 10, extraGold: 3 },
+    { id: 'sf_gold_reef', mode: 'seafarers', nameHe: 'שונית הזהב', nameEn: 'Gold Reef', icon: '🪙', radius: 4, shape: 'gold_reef', extraGold: 6 },
+    { id: 'sf_twin_shores', mode: 'seafarers', nameHe: 'שישה איים', nameEn: 'Six Isles', icon: '🧭', radius: 4, shape: 'twin', extraGold: 3 },
+    { id: 'sf_atoll', mode: 'seafarers', nameHe: 'אטול אלמוגים', nameEn: 'Coral Atoll', icon: '🐚', radius: 4, shape: 'atoll', extraGold: 3 },
+    { id: 'sf_pirate_cove', mode: 'seafarers', nameHe: 'מפרץ הפיראטים', nameEn: 'Pirate Cove', icon: '🏴‍☠️', radius: 4, shape: 'pirate_cove', extraGold: 4, fogCount: 5 },
   ],
   cities_knights: [
     { id: 'ck_classic', mode: 'cities_knights', nameHe: 'ממלכה קלאסית', nameEn: 'Classic Kingdom', icon: '🏰', radius: 2, shape: 'classic' },
@@ -123,7 +123,7 @@ const BASE_PORTS: PortType[] = [
 
 const EXPANSION_PORTS: PortType[] = [
   'any', 'any', 'any', 'any', 'any',
-  'wood', 'brick', 'sheep', 'wheat', 'ore', 'any',
+  'wood', 'brick', 'sheep', 'sheep', 'wheat', 'ore',
 ];
 
 export const BASE_DEV_DECK: DevCardType[] = [
@@ -206,31 +206,57 @@ function classifyHexRole(
       if (r === 2 && Math.abs(q) <= 1) return 'water';
       return 'land';
     case 'four_islands': {
-      const isChannel = q === 0 || r === 0;
-      if (isChannel) return 'water';
-      return dist <= radius ? 'land' : 'water';
-    }
-    case 'archipelago':
+      // 4 distinct corner islands + tiny center gold isle separated by wide sea channels
       if (dist === 0) return 'gold';
-      if ((Math.abs(q) + Math.abs(r)) % 2 === 0 && dist <= radius) return 'land';
+      if (dist === 1) return 'water';
+      if (q === 0 || r === 0 || s === 0) return 'water';
+      if (dist >= 2 && dist <= radius) return 'land';
       return 'water';
-    case 'fog_islands':
-      if (dist <= 1) return 'land';
-      if (dist === 2) return (q + r) % 2 === 0 ? 'fog' : 'water';
-      return Math.abs(q * 3 + r * 5) % 3 === 0 ? 'fog' : 'water';
-    case 'gold_reef':
-      if (dist === 0) return 'water';
-      if (dist === 2 && (q === 0 || r === 0 || s === 0)) return 'gold';
-      if (dist === 2) return 'water';
-      return 'land';
-    case 'atoll':
+    }
+    case 'archipelago': {
+      // 6+ distinct outer island clusters around a central sea
+      if (dist === 0) return 'gold';
+      if (dist === 1) return 'water';
+      if (dist === 2 && (q === 0 || r === 0 || s === 0)) return 'land';
+      if (dist === 3 && Math.abs(q - r) % 2 === 1) return 'land';
+      if (dist === 4 && (q % 2 === 0 && r % 2 === 0)) return 'gold';
+      return 'water';
+    }
+    case 'fog_islands': {
+      // Two home islands separated by a sea of mysterious fog hexes
+      if ((q === -2 && r >= 0 && r <= 2) || (q === -3 && r >= 1 && r <= 2)) return 'land';
+      if ((q === 2 && r >= -2 && r <= 0) || (q === 3 && r >= -2 && r <= -1)) return 'land';
+      if (Math.abs(q) <= 1 && dist <= 3 && (q + r) % 2 === 0) return 'fog';
+      if (dist === 4 && (Math.abs(q) === 2 || Math.abs(r) === 2)) return 'gold';
+      return 'water';
+    }
+    case 'gold_reef': {
+      // Outer ring of gold treasure islets surrounding 3 inner islands
+      if (dist === 0) return 'gold';
+      if (dist === 1) return 'water';
+      if (dist === 2 && (Math.abs(q) === 2 || Math.abs(r) === 2 || Math.abs(s) === 2) && (q === 0 || r === 0 || s === 0)) return 'land';
+      if (dist === 3 && (q === 0 || r === 0 || s === 0)) return 'gold';
+      if (dist === 4 && (q === -2 || q === 2) && (r === -2 || r === 2 || r === 0)) return 'gold';
+      return 'water';
+    }
+    case 'atoll': {
+      // Lagoon ring broken into 3 curving coral islands + outer fog islets
       if (dist <= 1) return 'water';
+      if (dist === 2 && (q === 0 && r === 2 || q === 2 && r === -2 || q === -2 && r === 0)) return 'water';
       if (dist === 2) return 'land';
-      return (q + r) % 3 === 0 ? 'gold' : 'water';
-    case 'pirate_cove':
-      if (q === 0 && r >= -1 && r <= 1) return 'water';
-      if (dist === radius && (Math.abs(q) === radius || Math.abs(r) === radius)) return 'fog';
-      return 'land';
+      if (dist === 3 && (q === 0 || r === 0 || s === 0)) return 'land';
+      if (dist === 4 && (q === 0 || r === 0 || s === 0)) return 'gold';
+      return 'water';
+    }
+    case 'pirate_cove': {
+      // Horseshoe mainland + scattered outer pirate & fog islands
+      if (q === 0 && r >= -2 && r <= 1) return 'water';
+      if (dist <= 2 && !(q === 0 && r <= 1)) return 'land';
+      if (dist === 3 && Math.abs(q + r) === 3) return 'land';
+      if (dist === 4 && (q === -4 || q === 4 || r === -4 || r === 4) && (q + r) % 2 === 0) return 'fog';
+      if (dist === 3 && q === 0 && r === 3) return 'gold';
+      return 'water';
+    }
     default:
       return 'land';
   }
@@ -260,13 +286,9 @@ export function generateBoard(config: GameConfig): GeneratedBoard {
     baseTerrainsPool.push('gold');
   }
   const terrainsPool = shuffle(baseTerrainsPool, rng);
-  const numbersPool = shuffle(
-    isExpansion
-      ? [...EXPANSION_NUMBERS, 6, 8, 5, 9]
-      : [...BASE_NUMBERS, 6, 8, 4, 10],
-    rng
-  );
-
+  // Official number discs; larger maps draw from additional complete sets.
+  const discSet = isExpansion ? EXPANSION_NUMBERS : BASE_NUMBERS;
+  const numbersPool = [0, 1, 2, 3].flatMap(() => shuffle(discSet, rng));
   let tIdx = 0;
   let nIdx = 0;
   let robberPlaced = false;
@@ -276,11 +298,8 @@ export function generateBoard(config: GameConfig): GeneratedBoard {
   for (const { q, r } of allCoords) {
     // Classic 5-6p keeps the balanced 30-hex silhouette
     if (mapDef.shape === 'classic' && isExpansion) {
-      const s = -q - r;
-      const inSilhouette =
-        Math.abs(q) <= 2 ||
-        (Math.abs(q) === 3 && Math.abs(r) <= 1 && Math.abs(s) <= 3 && q + r !== 3 && q + r !== -3);
-      if (!inSilhouette) continue;
+      // Official 5-6 player frame: rows of 3-4-5-6-5-4-3 hexes
+      if (q === Math.min(3, 3 - r)) continue;
     }
 
     const role = classifyHexRole(mapDef.shape, q, r, effectiveRadius);
@@ -353,6 +372,9 @@ export function generateBoard(config: GameConfig): GeneratedBoard {
     if (land) land.hasRobber = true;
   }
 
+  separateRedNumbers(hexes, rng);
+  assignIslands(hexes);
+
   // Build vertices and edges with exact integer coordinates
   for (const hex of Object.values(hexes)) {
     const corners = hexCornersInt(hex.q, hex.r);
@@ -404,33 +426,30 @@ export function generateBoard(config: GameConfig): GeneratedBoard {
     }
   }
 
-  for (const edge of Object.values(edges)) {
-    const terrains = edge.hexIds.map((hId) => hexes[hId].terrain);
-    const hasWater = terrains.includes('water');
-    const hasLand = terrains.some((t) => t !== 'water');
-    edge.isWaterEdge = hasWater && !hasLand;
-    edge.isCoastEdge = hasLand && (hasWater || edge.hexIds.length === 1);
-  }
+  classifyEdges(hexes, edges);
 
   // Place ports evenly along coastal edges
-  const coastalEdges = Object.values(edges).filter((e) => e.isCoastEdge);
+  const angle = (e: Edge) =>
+    Math.atan2(vertices[e.v1].vy + vertices[e.v2].vy, (vertices[e.v1].vx + vertices[e.v2].vx) * Math.sqrt(3));
+  const coastalEdges = Object.values(edges)
+    .filter((e) => e.isCoastEdge && e.hexIds.some((h) => !['water', 'fog'].includes(hexes[h].terrain)))
+    .sort((a, b) => angle(a) - angle(b));
   const portTypes = shuffle(isExpansion ? EXPANSION_PORTS : BASE_PORTS, rng);
   const ports: Port[] = [];
-  const step = Math.max(1, Math.floor(coastalEdges.length / portTypes.length));
+  const step = Math.max(1, coastalEdges.length / portTypes.length);
   const usedVertices = new Set<string>();
 
+  // First pass spaces harbours evenly around the coast; the second fills any gaps left over.
+  const candidates = [
+    ...portTypes.map((_, i) => coastalEdges[Math.floor(i * step)]),
+    ...coastalEdges,
+  ];
   let pIdx = 0;
-  for (let i = 0; i < coastalEdges.length && pIdx < portTypes.length; i += step) {
-    const e = coastalEdges[i];
-    if (usedVertices.has(e.v1) || usedVertices.has(e.v2)) continue;
+  for (const e of candidates) {
+    if (pIdx >= portTypes.length) break;
+    if (!e || usedVertices.has(e.v1) || usedVertices.has(e.v2)) continue;
     const type = portTypes[pIdx];
-    ports.push({
-      id: `port:${pIdx}`,
-      edgeId: e.id,
-      vertexIds: [e.v1, e.v2],
-      type,
-      ratio: type === 'any' ? 3 : 2,
-    });
+    ports.push({ id: `port:${pIdx}`, edgeId: e.id, vertexIds: [e.v1, e.v2], type, ratio: type === 'any' ? 3 : 2 });
     vertices[e.v1].port = type;
     vertices[e.v2].port = type;
     usedVertices.add(e.v1);
@@ -463,4 +482,56 @@ export function revealFogHex(hex: HexTile, rng: () => number): TileTerrain {
     hex.number = null;
   }
   return chosen;
+}
+
+export function classifyEdges(hexes: Record<string, HexTile>, edges: Record<string, Edge>): void {
+  for (const edge of Object.values(edges)) {
+    const terrains = edge.hexIds.map((hId) => hexes[hId].terrain);
+    const hasWater = terrains.includes('water');
+    const hasLand = terrains.some((t) => t !== 'water');
+    edge.isWaterEdge = !hasLand;
+    edge.isCoastEdge = hasLand && (hasWater || edge.hexIds.length === 1);
+  }
+}
+
+function neighbours(hexes: Record<string, HexTile>, h: HexTile): HexTile[] {
+  return [[1, 0], [1, -1], [0, -1], [-1, 0], [-1, 1], [0, 1]]
+    .map(([dq, dr]) => hexes[hexKey(h.q + dq, h.r + dr)])
+    .filter(Boolean);
+}
+
+/** Islands are connected groups of revealed land. */
+export function assignIslands(hexes: Record<string, HexTile>): void {
+  const isLand = (h: HexTile) => h.terrain !== 'water' && h.terrain !== 'fog';
+  const seen = new Set<string>();
+  let next = 1;
+  for (const start of Object.values(hexes)) {
+    if (!isLand(start) || seen.has(start.id)) continue;
+    const queue = [start];
+    seen.add(start.id);
+    while (queue.length) {
+      const h = queue.pop()!;
+      h.islandId = next;
+      for (const n of neighbours(hexes, h)) {
+        if (isLand(n) && !seen.has(n.id)) {
+          seen.add(n.id);
+          queue.push(n);
+        }
+      }
+    }
+    next++;
+  }
+}
+
+/** Official setup rule: the red 6 and 8 discs are never adjacent. */
+function separateRedNumbers(hexes: Record<string, HexTile>, rng: () => number): void {
+  const isRed = (n: number | null) => n === 6 || n === 8;
+  const clash = (h: HexTile) => isRed(h.number) && neighbours(hexes, h).some((n) => isRed(n.number));
+  const numbered = Object.values(hexes).filter((h) => h.number !== null);
+  for (let attempt = 0; attempt < 600; attempt++) {
+    const bad = numbered.find(clash);
+    if (!bad) return;
+    const other = numbered[Math.floor(rng() * numbered.length)];
+    [bad.number, other.number] = [other.number, bad.number];
+  }
 }

@@ -1,16 +1,21 @@
 import React, { useState } from 'react';
 import {
+  ALL_CARDS,
   ALL_RESOURCES,
+  bagSize,
+  bankCount,
+  cardCount,
   getPlayerTradeRatio,
   t,
+  type Card,
+  type CardBag,
   type GameAction,
   type GameState,
-  type HandResources,
   type Language,
-  type Resource,
 } from '@settlers-frc/shared';
+import { CardChip, Modal } from './Dialogs';
 
-interface TradeModalProps {
+interface Props {
   state: GameState;
   myPlayerId: string;
   lang: Language;
@@ -18,162 +23,99 @@ interface TradeModalProps {
   onClose: () => void;
 }
 
-const RES_EMOJI: Record<Resource, string> = {
-  wood: '🌲',
-  brick: '🧱',
-  sheep: '🐑',
-  wheat: '🌾',
-  ore: '⛰️',
-};
-
-export const TradeModal: React.FC<TradeModalProps> = ({ state, myPlayerId, lang, onAction, onClose }) => {
+export const TradeModal: React.FC<Props> = ({ state, myPlayerId, lang, onAction, onClose }) => {
+  const isMyTurn = state.players[state.currentPlayerIndex]?.id === myPlayerId;
   const [tab, setTab] = useState<'bank' | 'players'>('players');
-  const [giveRes, setGiveRes] = useState<Resource>('wood');
-  const [getRes, setGetRes] = useState<Resource>('brick');
-  const [offer, setOffer] = useState<Partial<HandResources>>({ wood: 1 });
-  const [request, setRequest] = useState<Partial<HandResources>>({ brick: 1 });
+  const [give, setGive] = useState<Card | null>(null);
+  const [get, setGet] = useState<Card | null>(null);
+  const [offer, setOffer] = useState<CardBag>({});
+  const [request, setRequest] = useState<CardBag>({});
 
   const me = state.players.find((p) => p.id === myPlayerId);
   if (!me) return null;
+  const cards: readonly Card[] = state.config.enableCitiesKnights ? ALL_CARDS : ALL_RESOURCES;
+  const ratio = give ? getPlayerTradeRatio(state, myPlayerId, give) : 4;
 
-  const bankRatio = getPlayerTradeRatio(state, myPlayerId, giveRes);
-  const canBank = me.resources[giveRes] >= bankRatio && giveRes !== getRes;
-
-  const adjust = (side: 'offer' | 'request', res: Resource, delta: number) => {
-    const setter = side === 'offer' ? setOffer : setRequest;
-    setter((prev) => {
-      const next = Math.max(0, (prev[res] ?? 0) + delta);
-      return { ...prev, [res]: next };
-    });
-  };
+  const bagRow = (bag: CardBag, set: (b: CardBag) => void, limit: (c: Card) => number) => (
+    <div className="chip-row">
+      {cards.map((c) => (
+        <div key={c} className="stepper">
+          <CardChip
+            card={c}
+            lang={lang}
+            count={bag[c] ?? 0}
+            selected={Boolean(bag[c])}
+            disabled={limit(c) <= 0}
+            onClick={() => (bag[c] ?? 0) < limit(c) && set({ ...bag, [c]: (bag[c] ?? 0) + 1 })}
+          />
+          <button className="minus" disabled={!bag[c]} onClick={() => set({ ...bag, [c]: bag[c]! - 1 })}>−</button>
+        </div>
+      ))}
+    </div>
+  );
 
   return (
-    <div className="trade-floating">
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-        <strong style={{ fontSize: 15 }}>🤝 {t(lang, 'trade.title')}</strong>
-        <button className="pill-btn" onClick={onClose}>✕</button>
-      </div>
+    <Modal title={t(lang, 'trade.title')} onClose={onClose}>
+      {isMyTurn && (
+        <div className="tabs">
+          <button className={tab === 'players' ? 'on' : ''} onClick={() => setTab('players')}>{t(lang, 'trade.players')}</button>
+          <button className={tab === 'bank' ? 'on' : ''} onClick={() => setTab('bank')}>{t(lang, 'trade.bank')}</button>
+        </div>
+      )}
 
-      <div style={{ display: 'flex', gap: 6, marginBottom: 12 }}>
-        <button
-          className={tab === 'players' ? 'primary-btn' : 'secondary-btn'}
-          style={{ flex: 1, padding: '6px 10px', fontSize: 12.5 }}
-          onClick={() => setTab('players')}
-        >
-          {t(lang, 'trade.players')}
-        </button>
-        <button
-          className={tab === 'bank' ? 'primary-btn' : 'secondary-btn'}
-          style={{ flex: 1, padding: '6px 10px', fontSize: 12.5 }}
-          onClick={() => setTab('bank')}
-        >
-          {t(lang, 'trade.bank')}
-        </button>
-      </div>
-
-      {tab === 'bank' ? (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-          <div>
-            <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 4 }}>
-              {t(lang, 'trade.give')} ({bankRatio}:1)
-            </div>
-            <div style={{ display: 'flex', gap: 5 }}>
-              {ALL_RESOURCES.map((r) => (
-                <button
-                  key={r}
-                  className={`action-btn ${giveRes === r ? 'active' : ''}`}
-                  style={{ flex: 1, minWidth: 0, padding: '6px 4px' }}
-                  onClick={() => setGiveRes(r)}
-                >
-                  <span>{RES_EMOJI[r]}</span>
-                  <span>{me.resources[r]}</span>
-                </button>
-              ))}
-            </div>
+      {tab === 'bank' && isMyTurn ? (
+        <>
+          <h4>{t(lang, 'trade.give')}</h4>
+          <div className="chip-row">
+            {cards.map((c) => (
+              <CardChip
+                key={c}
+                card={c}
+                lang={lang}
+                selected={give === c}
+                count={`${getPlayerTradeRatio(state, myPlayerId, c)}:1`}
+                disabled={cardCount(me, c) < getPlayerTradeRatio(state, myPlayerId, c)}
+                onClick={() => setGive(c)}
+              />
+            ))}
           </div>
-
-          <div>
-            <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 4 }}>
-              {t(lang, 'trade.get')} (1)
-            </div>
-            <div style={{ display: 'flex', gap: 5 }}>
-              {ALL_RESOURCES.map((r) => (
-                <button
-                  key={r}
-                  className={`action-btn ${getRes === r ? 'active' : ''}`}
-                  style={{ flex: 1, minWidth: 0, padding: '6px 4px' }}
-                  onClick={() => setGetRes(r)}
-                >
-                  <span>{RES_EMOJI[r]}</span>
-                </button>
-              ))}
-            </div>
+          <h4>{t(lang, 'trade.get')}</h4>
+          <div className="chip-row">
+            {cards.map((c) => (
+              <CardChip key={c} card={c} lang={lang} selected={get === c} disabled={c === give || bankCount(state, c) < 1} onClick={() => setGet(c)} />
+            ))}
           </div>
-
           <button
-            className="primary-btn"
-            disabled={!canBank}
+            className="btn btn-gold wide"
+            disabled={!give || !get || give === get || cardCount(me, give) < ratio}
             onClick={() => {
-              onAction({ type: 'maritime_trade', give: giveRes, giveCount: bankRatio, receive: getRes });
-              onClose();
+              onAction({ type: 'maritime_trade', give: give!, receive: get! });
+              setGive(null);
+              setGet(null);
             }}
           >
-            {t(lang, 'common.confirm')} ({bankRatio} → 1)
+            {t(lang, 'common.confirm')} ({ratio} → 1)
           </button>
-        </div>
+        </>
       ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-          <div>
-            <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 4 }}>{t(lang, 'trade.give')}</div>
-            <div style={{ display: 'flex', gap: 5 }}>
-              {ALL_RESOURCES.map((r) => (
-                <div key={r} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 3 }}>
-                  <button
-                    className="pill-btn"
-                    style={{ width: '100%', justifyContent: 'center', padding: '4px 0' }}
-                    onClick={() => adjust('offer', r, 1)}
-                  >
-                    {RES_EMOJI[r]} {offer[r] ?? 0}
-                  </button>
-                  {(offer[r] ?? 0) > 0 && (
-                    <button style={{ fontSize: 11, color: '#9cb0cc' }} onClick={() => adjust('offer', r, -1)}>−</button>
-                  )}
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <div>
-            <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 4 }}>{t(lang, 'trade.get')}</div>
-            <div style={{ display: 'flex', gap: 5 }}>
-              {ALL_RESOURCES.map((r) => (
-                <div key={r} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 3 }}>
-                  <button
-                    className="pill-btn"
-                    style={{ width: '100%', justifyContent: 'center', padding: '4px 0' }}
-                    onClick={() => adjust('request', r, 1)}
-                  >
-                    {RES_EMOJI[r]} {request[r] ?? 0}
-                  </button>
-                  {(request[r] ?? 0) > 0 && (
-                    <button style={{ fontSize: 11, color: '#9cb0cc' }} onClick={() => adjust('request', r, -1)}>−</button>
-                  )}
-                </div>
-              ))}
-            </div>
-          </div>
-
+        <>
+          <h4>{t(lang, 'trade.give')}</h4>
+          {bagRow(offer, setOffer, (c) => (request[c] ? 0 : cardCount(me, c)))}
+          <h4>{t(lang, 'trade.get')}</h4>
+          {bagRow(request, setRequest, (c) => (offer[c] ? 0 : 9))}
           <button
-            className="primary-btn"
+            className="btn btn-go wide"
+            disabled={!bagSize(offer) || !bagSize(request)}
             onClick={() => {
-              onAction({ type: 'create_trade', offer, request, toPlayerId: null });
+              const clean = (b: CardBag) => Object.fromEntries(Object.entries(b).filter(([, n]) => n! > 0)) as CardBag;
+              onAction({ type: 'create_trade', offer: clean(offer), request: clean(request) });
               onClose();
             }}
           >
             {t(lang, 'trade.send')}
           </button>
-        </div>
+        </>
       )}
-    </div>
+    </Modal>
   );
 };

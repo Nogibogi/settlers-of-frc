@@ -1,278 +1,298 @@
 import {
+  ALL_CARDS,
   ALL_RESOURCES,
+  ALL_TRACKS,
   COSTS,
+  applyAction,
+  TRACK_COMMODITY,
+  bankCount,
   canAfford,
+  canPromote,
+  cardCount,
   getPlayerTradeRatio,
   getPublicVictoryPoints,
+  handSize,
+  improvableVertices,
   isValidRoadEdge,
   isValidSettlementVertex,
+  knightSpots,
+  knightsOf,
+  robberHexes,
+  robberVictims,
+  type Card,
+  type CardBag,
   type GameAction,
   type GameState,
-  type HandResources,
-  type Resource,
+  type PlayerState,
+  type ProgressParams,
 } from '@settlers-frc/shared';
 
-function pipScore(num: number | null): number {
-  if (!num) return 0;
-  return 6 - Math.abs(7 - num);
-}
+const pips = (n: number | null) => (n ? 6 - Math.abs(7 - n) : 0);
 
 function scoreVertex(state: GameState, vId: string): number {
   const v = state.vertices[vId];
-  if (!v) return -1;
-  let score = 0;
-  const seenTerrains = new Set<string>();
+  const seen = new Set<string>();
+  let score = v.port ? 2 : 0;
   for (const hId of v.hexIds) {
     const h = state.hexes[hId];
-    if (!h || h.terrain === 'water' || h.terrain === 'desert') continue;
-    score += pipScore(h.number) * 2;
-    if (h.terrain === 'gold') score += 4;
-    if (!seenTerrains.has(h.terrain)) {
-      seenTerrains.add(h.terrain);
-      score += 3; // reward resource diversity
-    }
+    if (['water', 'desert', 'fog'].includes(h.terrain)) continue;
+    score += pips(h.number) * 2 + (seen.has(h.terrain) ? 0 : 3);
+    seen.add(h.terrain);
   }
-  if (v.port) score += v.port === 'any' ? 2 : 3;
   return score;
 }
 
-/**
- * Computes the next smart heuristic action for a bot player (or null if no action needed).
- */
-export function decideBotAction(state: GameState, botId: string): GameAction | null {
-  const bot = state.players.find((p) => p.id === botId);
-  if (!bot) return null;
+/** Picks `count` cards, taking from the most plentiful piles first. */
+function pickCards(p: PlayerState, count: number): CardBag {
+  const bag: CardBag = {};
+  for (let i = 0; i < count; i++) {
+    const best = ALL_CARDS.map((c) => [c, cardCount(p, c) - (bag[c] ?? 0)] as const).sort((a, b) => b[1] - a[1])[0];
+    if (best[1] <= 0) break;
+    bag[best[0]] = (bag[best[0]] ?? 0) + 1;
+  }
+  return bag;
+}
 
-  // Discard phase can apply to any player asynchronously
-  if (state.phase === 'discard' && (state.pendingDiscards[botId] ?? 0) > 0) {
-    let needed = state.pendingDiscards[botId];
-    const discard: Partial<HandResources> = {};
-    const sortedRes = [...ALL_RESOURCES].sort((a, b) => bot.resources[b] - bot.resources[a]);
-    while (needed > 0) {
-      let picked = false;
-      for (const r of sortedRes) {
-        if (bot.resources[r] - (discard[r] ?? 0) > 0) {
-          discard[r] = (discard[r] ?? 0) + 1;
-          needed--;
-          picked = true;
-          if (needed === 0) break;
+const bestSpot = (state: GameState, ids: string[]) => [...ids].sort((a, b) => scoreVertex(state, b) - scoreVertex(state, a))[0];
+
+function decidePending(state: GameState, bot: PlayerState): GameAction | null {
+  const c = state.pending.find((x) => x.playerId === bot.id);
+  if (!c) return null;
+  const act = (params: Extract<GameAction, { type: 'resolve_pending' }>['params']): GameAction => ({ type: 'resolve_pending', params });
+  const other = state.players.find((p) => p.id === c.otherId);
+  const empty = knightSpots(state, bot.id);
+  switch (c.kind) {
+    case 'give_cards':
+      return act({ cards: pickCards(bot, Math.min(c.count, handSize(bot))) });
+    case 'master_pick':
+      return act({ cards: pickCards(other!, c.count) });
+    case 'give_commodity':
+      return act({ card: (['cloth', 'coin', 'paper'] as const).find((x) => bot.commodities[x] > 0) });
+    case 'discard_progress':
+      return act({ progressId: bot.progressCards[0].id });
+    case 'spy_pick':
+      return act({ progressId: other!.progressCards[0].id });
+    case 'pillage_city':
+      return act({ vertexId: Object.values(state.vertices).find((v) => v.building?.ownerId === bot.id && v.building.type === 'city' && !v.building.isMetropolis)!.id });
+    case 'remove_knight':
+      return act({ vertexId: knightsOf(state, bot.id).sort((a, b) => a.knight!.level - b.knight!.level)[0].id });
+    case 'place_knight':
+      return act({ vertexId: empty[0] });
+    case 'relocate_knight': {
+      // Try the candidates; the engine only accepts spots this knight can actually reach.
+      const seen = new Set([c.fromVertexId!]);
+      const queue = [c.fromVertexId!];
+      while (queue.length) {
+        const v = state.vertices[queue.shift()!];
+        if (v.id !== c.fromVertexId && !v.building && !v.knight) return act({ vertexId: v.id });
+        if (v.id !== c.fromVertexId && ((v.building && v.building.ownerId !== bot.id) || (v.knight && v.knight.ownerId !== bot.id))) continue;
+        for (const eId of v.edgeIds) {
+          const e = state.edges[eId];
+          const next = e.v1 === v.id ? e.v2 : e.v1;
+          if (e.road?.ownerId === bot.id && !seen.has(next)) {
+            seen.add(next);
+            queue.push(next);
+          }
         }
       }
-      if (!picked) break;
+      return null;
     }
-    return { type: 'discard_resources', resources: discard };
+    case 'aqueduct':
+      return act({ card: [...ALL_RESOURCES].sort((a, b) => bot.resources[a] - bot.resources[b]).find((r) => bankCount(state, r) > 0) ?? 'wood' });
+    case 'defender_draw':
+      return act({ track: ALL_TRACKS[0] });
   }
+}
 
-  // Gold choice can apply to any player
-  if (state.phase === 'gold_choice' && (state.pendingGoldChoices[botId] ?? 0) > 0) {
-    let needed = state.pendingGoldChoices[botId];
-    const pick: Partial<HandResources> = {};
-    const sortedRes = [...ALL_RESOURCES].sort((a, b) => bot.resources[a] - bot.resources[b]);
-    while (needed > 0) {
-      for (const r of sortedRes) {
-        pick[r] = (pick[r] ?? 0) + 1;
-        needed--;
-        if (needed === 0) break;
-      }
+/** Forced decisions only: what is applied when a human's timer runs out. */
+export function decideForcedAction(state: GameState, playerId: string): GameAction | null {
+  const me = state.players.find((p) => p.id === playerId);
+  if (!me) return null;
+  const isTurn = state.players[state.currentPlayerIndex]?.id === playerId;
+
+  if (state.phase === 'discard') {
+    const n = state.pendingDiscards[playerId] ?? 0;
+    return n ? { type: 'discard_resources', resources: pickCards(me, n) } : null;
+  }
+  if (state.phase === 'pending') return decidePending(state, me);
+  if (state.phase === 'gold_choice') {
+    let n = state.pendingGoldChoices[playerId] ?? 0;
+    if (!n) return null;
+    const pick: CardBag = {};
+    for (const r of [...ALL_RESOURCES].sort((a, b) => me.resources[a] - me.resources[b])) {
+      const take = Math.min(n, Math.max(0, bankCount(state, r)));
+      if (take) pick[r] = take;
+      n -= take;
     }
     return { type: 'choose_gold_resource', resources: pick };
   }
-
-  const activePlayer = state.players[state.currentPlayerIndex];
-  if (activePlayer?.id !== botId) return null;
+  if (!isTurn) return null;
 
   if (state.phase === 'setup_settlement_1' || state.phase === 'setup_settlement_2') {
-    const candidates = Object.keys(state.vertices).filter((vId) =>
-      isValidSettlementVertex(state, botId, vId, true)
-    );
-    if (candidates.length === 0) return null;
-    candidates.sort((a, b) => scoreVertex(state, b) - scoreVertex(state, a));
-    return { type: 'build_settlement', vertexId: candidates[0] };
+    const spots = Object.keys(state.vertices).filter((v) => isValidSettlementVertex(state, playerId, v, true));
+    return { type: 'build_settlement', vertexId: bestSpot(state, spots) };
   }
-
   if (state.phase === 'setup_road_1' || state.phase === 'setup_road_2') {
-    const roadCandidates = Object.keys(state.edges).filter((eId) =>
-      isValidRoadEdge(state, botId, eId, false, true)
-    );
-    if (roadCandidates.length > 0) {
-      roadCandidates.sort((a, b) => {
-        const ea = state.edges[a];
-        const eb = state.edges[b];
-        const sa = Math.max(scoreVertex(state, ea.v1), scoreVertex(state, ea.v2));
-        const sb = Math.max(scoreVertex(state, eb.v1), scoreVertex(state, eb.v2));
-        return sb - sa;
-      });
-      return { type: 'build_road', edgeId: roadCandidates[0], isShip: false };
-    }
-    const shipCandidates = Object.keys(state.edges).filter((eId) =>
-      isValidRoadEdge(state, botId, eId, true, true)
-    );
-    if (shipCandidates.length > 0) {
-      return { type: 'build_road', edgeId: shipCandidates[0], isShip: true };
+    for (const isShip of [false, true]) {
+      const edge = Object.keys(state.edges).find((e) => isValidRoadEdge(state, playerId, e, isShip, true));
+      if (edge) return { type: 'build_road', edgeId: edge, isShip };
     }
     return null;
   }
-
-  if (state.phase === 'roll') {
-    return { type: 'roll_dice' };
-  }
-
+  if (state.phase === 'roll') return { type: 'roll_dice' };
   if (state.phase === 'move_robber') {
-    let bestHexId: string | null = null;
-    let bestVictimId: string | undefined;
-    let bestScore = -999;
-
-    for (const h of Object.values(state.hexes)) {
-      if (h.terrain === 'water' || h.hasRobber) continue;
-      let s = pipScore(h.number);
-      let victim: string | undefined;
-      let touchesSelf = false;
-      let blockedByFriendly = false;
-
+    let best: GameAction | null = null;
+    let bestScore = -Infinity;
+    for (const id of robberHexes(state, playerId)) {
+      const h = state.hexes[id];
+      let score = 0;
       for (const vId of h.vertexIds) {
-        const b = state.vertices[vId]?.building;
+        const b = state.vertices[vId].building;
         if (!b) continue;
-        if (b.ownerId === botId) touchesSelf = true;
-        else {
-          const vp = getPublicVictoryPoints(state, b.ownerId);
-          if (state.config.friendlyRobber && vp <= 2) blockedByFriendly = true;
-          s += vp * 2 + (b.type === 'city' ? 3 : 1);
-          victim = b.ownerId;
-        }
+        score += (b.ownerId === playerId ? -20 : getPublicVictoryPoints(state, b.ownerId) + 2) * (pips(h.number) + 1);
       }
-      if (touchesSelf) s -= 20;
-      if (blockedByFriendly) continue;
-      if (s > bestScore) {
-        bestScore = s;
-        bestHexId = h.id;
-        bestVictimId = victim;
+      if (score > bestScore) {
+        bestScore = score;
+        best = { type: 'move_robber', hexId: id, targetPlayerId: robberVictims(state, id, playerId)[0] };
       }
     }
+    return best;
+  }
+  if (state.phase === 'special_build') return { type: 'pass_special_build' };
+  if (state.phase === 'main' && me.progressCards.length > 4) {
+    return { type: 'discard_progress', cardId: me.progressCards[0].id };
+  }
+  return state.phase === 'main' || state.phase === 'road_building' ? { type: 'end_turn' } : null;
+}
 
-    if (bestHexId) {
-      return { type: 'move_robber', hexId: bestHexId, targetPlayerId: bestVictimId };
-    }
-    const fallback = Object.values(state.hexes).find((h) => h.terrain !== 'water' && !h.hasRobber);
-    return fallback ? { type: 'move_robber', hexId: fallback.id } : null;
+export function decideBotAction(state: GameState, botId: string): GameAction | null {
+  const bot = state.players.find((p) => p.id === botId);
+  if (!bot || state.phase === 'lobby' || state.phase === 'finished') return null;
+  const isTurn = state.players[state.currentPlayerIndex]?.id === botId;
+
+  // Answer trade offers, including offers made on someone else's turn.
+  const offer = state.tradeOffers.find(
+    (o) => o.status === 'open' && o.fromPlayerId !== botId && (!o.toPlayerId || o.toPlayerId === botId) && !o.declinedBy.includes(botId)
+  );
+  if (offer && state.phase === 'main') {
+    const give = ALL_CARDS.reduce((a, c) => a + (offer.request[c] ?? 0), 0);
+    const get = ALL_CARDS.reduce((a, c) => a + (offer.offer[c] ?? 0), 0);
+    const spare = ALL_CARDS.every((c) => !offer.request[c] || cardCount(bot, c) - offer.request[c]! >= 1);
+    return { type: 'respond_trade', offerId: offer.id, decision: spare && get >= give ? 'accept' : 'decline' };
   }
 
-  if (state.phase === 'road_building') {
-    const edgeId = Object.keys(state.edges).find((eId) =>
-      isValidRoadEdge(state, botId, eId, false, false)
-    );
-    if (edgeId) return { type: 'build_road', edgeId, isShip: false };
-    return { type: 'end_turn' };
+  if (state.phase === 'road_building' && isTurn) {
+    const edge = Object.keys(state.edges).find((e) => isValidRoadEdge(state, botId, e, false, false));
+    return edge && bot.roadsLeft > 0 ? { type: 'build_road', edgeId: edge } : { type: 'end_turn' };
   }
-
-  if (state.phase === 'special_build') {
-    const buildAction = tryBuildBest(state, botId);
-    return buildAction ?? { type: 'pass_special_build' };
-  }
+  if (!isTurn || (state.phase !== 'main' && state.phase !== 'special_build')) return decideForcedAction(state, botId);
 
   if (state.phase === 'main') {
-    // 1. Accept beneficial open trade offers targeting everyone
-    const openTrade = state.tradeOffers.find((o) => o.status === 'open' && o.fromPlayerId !== botId);
-    if (openTrade && canAfford(bot.resources, openTrade.request)) {
-      const giveTotal = ALL_RESOURCES.reduce((a, r) => a + (openTrade.request[r] ?? 0), 0);
-      const getTotal = ALL_RESOURCES.reduce((a, r) => a + (openTrade.offer[r] ?? 0), 0);
-      if (getTotal >= giveTotal && Math.random() < 0.35) {
-        return { type: 'respond_trade', offerId: openTrade.id, decision: 'accept' };
+    const card = bot.devCards.find((c) => !c.played && c.type === 'knight' && c.boughtTurn < state.turnNumber);
+    if (card && !bot.devCardPlayedThisTurn) return { type: 'play_dev_card', cardId: card.id };
+    // Play any progress card that the rules accept right now.
+    for (const c of bot.progressCards) {
+      for (const params of botCardParams(state, bot, c.type)) {
+        const action: GameAction = { type: 'play_progress', cardId: c.id, params };
+        if (applyAction(state, botId, action).ok) return action;
       }
     }
-
-    // 2. Play unplayed knight card if available
-    if (!bot.devCardPlayedThisTurn) {
-      const knight = bot.devCards.find((c) => !c.played && c.type === 'knight' && c.boughtTurn < state.turnNumber);
-      if (knight && Math.random() < 0.4) {
-        return { type: 'play_dev_card', cardId: knight.id };
-      }
-    }
-
-    // 3. Build city / settlement / road / ship / dev card / C&K upgrade
-    const buildAction = tryBuildBest(state, botId);
-    if (buildAction) return buildAction;
-
-    // 4. Smart maritime trade when holding surplus of one resource
-    for (const r of ALL_RESOURCES) {
-      const ratio = getPlayerTradeRatio(state, botId, r);
-      if (bot.resources[r] >= ratio + 1) {
-        const needed: Resource = ALL_RESOURCES.reduce((minR, cur) =>
-          bot.resources[cur] < bot.resources[minR] ? cur : minR
-        );
-        if (needed !== r) {
-          return { type: 'maritime_trade', give: r, giveCount: ratio, receive: needed };
-        }
-      }
-    }
-
-    return { type: 'end_turn' };
+    if (bot.progressCards.length > 4) return { type: 'discard_progress', cardId: bot.progressCards[0].id };
   }
+  return build(state, bot) ?? (state.phase === 'special_build' ? { type: 'pass_special_build' } : bankTrade(state, bot) ?? { type: 'end_turn' });
+}
 
+function botCardParams(state: GameState, bot: PlayerState, type: string): ProgressParams[] {
+  const others = state.players.filter((p) => p.id !== bot.id);
+  const mine = Object.values(state.vertices).filter((v) => v.building?.ownerId === bot.id);
+  switch (type) {
+    case 'irrigation':
+    case 'mining':
+    case 'warlord':
+    case 'saboteur':
+    case 'wedding':
+    case 'road_building_p':
+      return [{}];
+    case 'crane':
+      return ALL_TRACKS.map((track) => ({ track }));
+    case 'medicine':
+      return mine.map((v) => ({ vertexId: v.id }));
+    case 'engineer':
+      return improvableVertices(state, bot.id).map((vertexId) => ({ vertexId }));
+    case 'smith':
+      return knightsOf(state, bot.id).map((v) => ({ vertexId: v.id }));
+    case 'merchant':
+      return mine.flatMap((v) => v.hexIds).filter((h) => h !== state.merchant?.hexId).map((hexId) => ({ hexId })).slice(0, state.merchant?.ownerId === bot.id ? 0 : 6);
+    case 'bishop':
+      return robberHexes(state, bot.id).filter((h) => robberVictims(state, h, bot.id).length).map((hexId) => ({ hexId }));
+    case 'deserter':
+    case 'master_merchant':
+    case 'spy':
+      return others.map((p) => ({ targetId: p.id }));
+    case 'resource_monopoly':
+      return [{ card: 'ore' }];
+    case 'trade_monopoly':
+      return [{ card: 'cloth' }];
+    case 'commercial_harbor':
+      return [{ card: [...ALL_RESOURCES].sort((a, b) => bot.resources[b] - bot.resources[a])[0] }];
+    default:
+      return [];
+  }
+}
+
+function bankTrade(state: GameState, bot: PlayerState): GameAction | null {
+  for (const give of ALL_CARDS) {
+    const ratio = getPlayerTradeRatio(state, bot.id, give);
+    if (cardCount(bot, give) < ratio + 1) continue;
+    const want = [...ALL_RESOURCES].sort((a, b) => bot.resources[a] - bot.resources[b])[0];
+    if (want !== give && cardCount(bot, want) < 2 && bankCount(state, want) > 0) return { type: 'maritime_trade', give, receive: want };
+  }
   return null;
 }
 
-function tryBuildBest(state: GameState, botId: string): GameAction | null {
-  const bot = state.players.find((p) => p.id === botId)!;
+function build(state: GameState, bot: PlayerState): GameAction | null {
+  const ck = state.config.enableCitiesKnights;
+  const mine = Object.values(state.vertices).filter((v) => v.building?.ownerId === bot.id);
+  const settlement = mine.find((v) => v.building!.type === 'settlement');
+  if (settlement && bot.citiesLeft > 0 && canAfford(bot.resources, COSTS.city)) return { type: 'build_city', vertexId: settlement.id };
 
-  // Upgrade to City
-  if (bot.citiesLeft > 0 && canAfford(bot.resources, COSTS.city)) {
-    const citySpot = Object.values(state.vertices).find(
-      (v) => v.building?.ownerId === botId && v.building.type === 'settlement'
-    );
-    if (citySpot) return { type: 'build_city', vertexId: citySpot.id };
+  const spots = Object.keys(state.vertices).filter((v) => isValidSettlementVertex(state, bot.id, v, false));
+  if (spots.length && bot.settlementsLeft > 0 && canAfford(bot.resources, COSTS.settlement)) {
+    return { type: 'build_settlement', vertexId: bestSpot(state, spots) };
   }
 
-  // Build Settlement
-  if (bot.settlementsLeft > 0 && canAfford(bot.resources, COSTS.settlement)) {
-    const spots = Object.keys(state.vertices).filter((vId) =>
-      isValidSettlementVertex(state, botId, vId, false)
-    );
-    if (spots.length > 0) {
-      spots.sort((a, b) => scoreVertex(state, b) - scoreVertex(state, a));
-      return { type: 'build_settlement', vertexId: spots[0] };
+  if (ck) {
+    if (state.phase === 'main' && mine.some((v) => v.building!.type === 'city')) {
+      const track = ALL_TRACKS.find(
+        (t) => bot.improvements[t] < 5 && bot.commodities[TRACK_COMMODITY[t]] >= bot.improvements[t] + 1 &&
+          (bot.improvements[t] < 3 || mine.some((v) => v.building!.type === 'city' && !v.building!.isMetropolis) || state.metropolisOwners[t])
+      );
+      if (track) return { type: 'upgrade_city_improvement', track };
     }
-  }
-
-  // C&K City Improvement
-  if (state.config.enableCitiesKnights) {
-    const hasCity = Object.values(state.vertices).some(
-      (v) => v.building?.ownerId === botId && v.building.type === 'city'
-    );
-    if (hasCity) {
-      const checks: Array<{ track: 'trade' | 'politics' | 'science'; com: 'cloth' | 'coin' | 'paper' }> = [
-        { track: 'trade', com: 'cloth' },
-        { track: 'politics', com: 'coin' },
-        { track: 'science', com: 'paper' },
-      ];
-      for (const { track, com } of checks) {
-        const lvl = bot.improvements[track];
-        if (lvl < 5 && bot.commodities[com] >= lvl + 1) {
-          return { type: 'upgrade_city_improvement', track };
-        }
+    const knights = knightsOf(state, bot.id);
+    const sleeping = knights.find((v) => !v.knight!.active);
+    if (sleeping && canAfford(bot.resources, COSTS.activateKnight)) return { type: 'activate_knight', vertexId: sleeping.id };
+    if (canAfford(bot.resources, COSTS.knight)) {
+      if (knights.filter((v) => v.knight!.level === 1).length < 2) {
+        const spot = knightSpots(state, bot.id)[0];
+        if (spot) return { type: 'build_knight', vertexId: spot };
       }
+      const up = knights.find((v) => canPromote(state, bot.id, v.id));
+      if (up) return { type: 'promote_knight', vertexId: up.id };
     }
-  }
-
-  // Buy Dev Card
-  if (state.devDeck.length > 0 && canAfford(bot.resources, COSTS.devCard)) {
+  } else if (state.devDeck.length > 0 && canAfford(bot.resources, COSTS.devCard)) {
     return { type: 'buy_dev_card' };
   }
 
-  // Build Road
-  if (bot.roadsLeft > 0 && canAfford(bot.resources, COSTS.road)) {
-    const roadEdge = Object.keys(state.edges).find((eId) =>
-      isValidRoadEdge(state, botId, eId, false, false)
-    );
-    if (roadEdge) return { type: 'build_road', edgeId: roadEdge, isShip: false };
+  if (bot.settlementsLeft > 0 && !spots.length) {
+    if (bot.roadsLeft > 0 && canAfford(bot.resources, COSTS.road)) {
+      const edge = Object.keys(state.edges).find((e) => isValidRoadEdge(state, bot.id, e, false, false));
+      if (edge) return { type: 'build_road', edgeId: edge };
+    }
+    if (state.config.enableSeafarers && bot.shipsLeft > 0 && canAfford(bot.resources, COSTS.ship)) {
+      const edge = Object.keys(state.edges).find((e) => isValidRoadEdge(state, bot.id, e, true, false));
+      if (edge) return { type: 'build_road', edgeId: edge, isShip: true };
+    }
   }
-
-  // Build Ship (Seafarers)
-  if (state.config.enableSeafarers && bot.shipsLeft > 0 && canAfford(bot.resources, COSTS.ship)) {
-    const shipEdge = Object.keys(state.edges).find((eId) =>
-      isValidRoadEdge(state, botId, eId, true, false)
-    );
-    if (shipEdge) return { type: 'build_road', edgeId: shipEdge, isShip: true };
-  }
-
   return null;
 }

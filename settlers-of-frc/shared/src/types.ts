@@ -9,6 +9,35 @@ export type GameMode =
 
 export type Resource = 'wood' | 'brick' | 'sheep' | 'wheat' | 'ore';
 export type Commodity = 'cloth' | 'coin' | 'paper';
+export type Card = Resource | Commodity;
+export type CardBag = Partial<Record<Card, number>>;
+
+export type ProgressCardType =
+  | 'alchemist' | 'crane' | 'engineer' | 'inventor' | 'irrigation' | 'medicine' | 'mining' | 'printer' | 'road_building_p' | 'smith'
+  | 'bishop' | 'constitution' | 'deserter' | 'diplomat' | 'intrigue' | 'saboteur' | 'spy' | 'warlord' | 'wedding'
+  | 'commercial_harbor' | 'master_merchant' | 'merchant' | 'merchant_fleet' | 'resource_monopoly' | 'trade_monopoly';
+
+export interface ProgressCard {
+  id: string;
+  type: ProgressCardType | 'hidden';
+  track: ProgressTrack;
+}
+
+export type PendingKind =
+  | 'give_cards' | 'give_commodity' | 'discard_progress' | 'pillage_city' | 'relocate_knight'
+  | 'remove_knight' | 'place_knight' | 'aqueduct' | 'defender_draw' | 'spy_pick' | 'master_pick';
+
+export interface PendingChoice {
+  playerId: string;
+  kind: PendingKind;
+  count: number;
+  /** Who receives the cards, or whose cards are being picked. */
+  otherId?: string;
+  resource?: Resource;
+  level?: 1 | 2 | 3;
+  active?: boolean;
+  fromVertexId?: string;
+}
 export type TileTerrain =
   | Resource
   | 'desert'
@@ -58,6 +87,7 @@ export interface GameConfig {
   diceMode: DiceMode;
   draftMode: DraftMode;
   friendlyRobber: boolean;
+  hideBankCards?: boolean;
   specialBuildPhase: boolean; // 5-6p expansion
   enableSeafarers: boolean;
   enableCitiesKnights: boolean;
@@ -119,6 +149,7 @@ export interface Building {
   ownerId: string;
   type: 'settlement' | 'city';
   isMetropolis?: ProgressTrack;
+  wall?: boolean;
 }
 
 export interface KnightPiece {
@@ -126,7 +157,8 @@ export interface KnightPiece {
   ownerId: string;
   level: 1 | 2 | 3;
   active: boolean;
-  actedThisTurn: boolean;
+  activatedThisTurn: boolean;
+  promotedThisTurn: boolean;
 }
 
 export interface Vertex {
@@ -207,14 +239,20 @@ export interface PlayerState {
   islandsVisited: number[];
   hasRolled: boolean;
   devCardPlayedThisTurn: boolean;
+  progressCards: ProgressCard[];
+  shipMovedThisTurn: boolean;
+  merchantFleet: Card[];
+  /** Set only in the per-player view, where other hands are hidden. */
+  handCount?: number;
 }
 
 export interface TradeOffer {
   id: string;
   fromPlayerId: string;
   toPlayerId: string | null; // null = open to all
-  offer: Partial<HandResources>;
-  request: Partial<HandResources>;
+  offer: CardBag;
+  request: CardBag;
+  declinedBy: string[];
   status: 'open' | 'accepted' | 'declined' | 'cancelled';
   isCounter?: boolean;
   parentOfferId?: string;
@@ -241,6 +279,7 @@ export type GamePhase =
   | 'road_building'
   | 'gold_choice'
   | 'special_build'
+  | 'pending'
   | 'finished';
 
 export interface DiceState {
@@ -281,6 +320,17 @@ export interface GameState {
   turnEndsAt: number | null; // unix ms
   winnerId: string | null;
   logs: LogEntry[];
+  /** Index of the player whose turn it is (differs from currentPlayerIndex during special building). */
+  turnPlayerIndex: number;
+  returnPhase: GamePhase;
+  pending: PendingChoice[];
+  rollContinuation: boolean;
+  barbarianAttacks: number;
+  progressDecks: Record<ProgressTrack, ProgressCardType[]>;
+  merchant: { hexId: string; ownerId: string } | null;
+  setupVertexId: string | null;
+  /** Filled in the per-player view. */
+  bank?: Record<Card, number>;
 }
 
 export type GameAction =
@@ -291,22 +341,43 @@ export type GameAction =
   | { type: 'roll_dice' }
   | { type: 'build_settlement'; vertexId: string }
   | { type: 'build_city'; vertexId: string }
+  | { type: 'build_wall'; vertexId: string }
   | { type: 'build_road'; edgeId: string; isShip?: boolean }
   | { type: 'move_ship'; fromEdgeId: string; toEdgeId: string }
   | { type: 'buy_dev_card' }
   | { type: 'play_dev_card'; cardId: string; resource?: Resource; resource2?: Resource }
+  | { type: 'play_progress'; cardId: string; params?: ProgressParams }
+  | { type: 'resolve_pending'; params: ProgressParams }
+  | { type: 'discard_progress'; cardId: string }
   | { type: 'upgrade_city_improvement'; track: ProgressTrack }
   | { type: 'build_knight'; vertexId: string }
   | { type: 'activate_knight'; vertexId: string }
   | { type: 'promote_knight'; vertexId: string }
-  | { type: 'discard_resources'; resources: Partial<HandResources> }
+  | { type: 'move_knight'; fromVertexId: string; toVertexId: string }
+  | { type: 'chase_robber'; vertexId: string }
+  | { type: 'discard_resources'; resources: CardBag }
   | { type: 'choose_gold_resource'; resources: Partial<HandResources> }
   | { type: 'move_robber'; hexId: string; targetPlayerId?: string; isPirate?: boolean }
-  | { type: 'maritime_trade'; give: Resource; giveCount: number; receive: Resource }
-  | { type: 'create_trade'; offer: Partial<HandResources>; request: Partial<HandResources>; toPlayerId?: string | null; parentOfferId?: string }
+  | { type: 'maritime_trade'; give: Card; receive: Card }
+  | { type: 'create_trade'; offer: CardBag; request: CardBag; toPlayerId?: string | null; parentOfferId?: string }
   | { type: 'respond_trade'; offerId: string; decision: 'accept' | 'decline' | 'cancel' }
   | { type: 'end_turn' }
   | { type: 'pass_special_build' };
+
+export interface ProgressParams {
+  d1?: number;
+  d2?: number;
+  track?: ProgressTrack;
+  vertexId?: string;
+  vertexId2?: string;
+  hexId?: string;
+  hexId2?: string;
+  edgeId?: string;
+  targetId?: string;
+  card?: Card;
+  cards?: CardBag;
+  progressId?: string;
+}
 
 export interface ClientRoomSummary {
   roomCode: string;

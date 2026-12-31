@@ -1,4 +1,5 @@
 import {
+  PLAYER_COLORS,
   applyAction,
   createInitialGameState,
   createPlayer,
@@ -7,7 +8,7 @@ import {
   type GameState,
   type SoundEvent,
 } from '@settlers-frc/shared';
-import { decideBotAction } from './bot.js';
+import { decideBotAction, decideForcedAction } from './bot.js';
 
 interface RoomEntry {
   state: GameState;
@@ -56,6 +57,10 @@ export class RoomManager {
     if (room.botTimer) clearTimeout(room.botTimer);
     if (room.turnTimerInterval) clearInterval(room.turnTimerInterval);
     this.rooms.delete(code);
+  }
+
+  public getPlayerId(roomCode: string, socketId: string): string | undefined {
+    return this.rooms.get(roomCode)?.socketToPlayer.get(socketId);
   }
 
   public getRoomCount(): number {
@@ -126,6 +131,7 @@ export class RoomManager {
       const p = room.state.players.find((pl) => pl.id === existingId);
       if (p) {
         p.connected = true;
+        p.isBot = false; // a returning player takes their seat back from the bot
         if (playerName.trim()) p.name = playerName.trim();
         room.socketToPlayer.set(socketId, existingId);
         room.lastUpdated = Date.now();
@@ -143,7 +149,7 @@ export class RoomManager {
 
     const playerId = `p_${Math.random().toString(36).slice(2, 9)}`;
     const token = generateToken();
-    const newPlayer = createPlayer(playerId, playerName.trim() || `Player ${room.state.players.length + 1}`, room.state.players.length, { avatar });
+    const newPlayer = createPlayer(playerId, playerName.trim() || `Player ${room.state.players.length + 1}`, PLAYER_COLORS.findIndex((c) => !room.state.players.some((p) => p.color === c)), { avatar });
     room.state.players.push(newPlayer);
     room.state.logs.push({
       id: `log_${Date.now()}`,
@@ -190,10 +196,15 @@ export class RoomManager {
         }
       } else {
         const p = room.state.players.find((pl) => pl.id === playerId);
-        if (p) p.connected = false;
+        // A seat left mid-game is played by a bot so the table is not stuck.
+        if (p) {
+          p.connected = false;
+          p.isBot = true;
+        }
       }
       room.lastUpdated = Date.now();
       this.broadcast(code, room.state);
+      this.scheduleBotsIfNeeded(code);
       break;
     }
   }
@@ -250,9 +261,14 @@ export class RoomManager {
     if (!room || !room.state.turnEndsAt) return;
     if (Date.now() < room.state.turnEndsAt) return;
 
-    const active = room.state.players[room.state.currentPlayerIndex];
-    if (!active) return;
-    const autoAction = decideBotAction(room.state, active.id);
+    // Whoever the table is waiting on: a discard or choice may belong to another player.
+    let active = room.state.players[room.state.currentPlayerIndex];
+    let autoAction = active ? decideForcedAction(room.state, active.id) : null;
+    for (const p of room.state.players) {
+      if (autoAction) break;
+      active = p;
+      autoAction = decideForcedAction(room.state, p.id);
+    }
     if (!autoAction) return;
 
     const res = applyAction(room.state, active.id, autoAction);
