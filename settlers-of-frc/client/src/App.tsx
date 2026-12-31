@@ -17,6 +17,7 @@ import { PlayerPanel } from './components/PlayerPanel';
 import { ActionBar } from './components/ActionBar';
 import { TradeModal } from './components/TradeModal';
 import { GameLog } from './components/GameLog';
+import { MapPreview } from './components/MapPreview';
 
 export const App: React.FC = () => {
   const [lang, setLang] = useState<Language>('he');
@@ -33,19 +34,16 @@ export const App: React.FC = () => {
   const [nowMs, setNowMs] = useState(Date.now());
   const [avatar, setAvatar] = useState<string | undefined>();
 
-  // Sync RTL/LTR direction on document
   useEffect(() => {
     document.documentElement.lang = lang;
     document.documentElement.dir = lang === 'he' ? 'rtl' : 'ltr';
   }, [lang]);
 
-  // Turn countdown tick
   useEffect(() => {
     const id = setInterval(() => setNowMs(Date.now()), 1000);
     return () => clearInterval(id);
   }, []);
 
-  // Discord SDK + Socket lifecycle + auto-reconnect
   useEffect(() => {
     const socket = getSocket();
 
@@ -165,15 +163,13 @@ export const App: React.FC = () => {
       {/* Top Bar */}
       <header className="topbar">
         <div className="topbar-left">
-          <Logo size={30} />
-          <span style={{ fontSize: 11, fontWeight: 700, padding: '3px 9px', borderRadius: 99, background: 'rgba(34, 197, 94, 0.16)', color: '#4ade80' }}>
-            {t(lang, 'app.free_badge')}
-          </span>
+          <Logo size={32} />
+          <span className="free-pill">{t(lang, 'app.free_badge')}</span>
         </div>
 
         <div className="topbar-right">
           {!connected && (
-            <span style={{ fontSize: 12, color: '#f5b942', fontWeight: 700 }}>{t(lang, 'common.reconnecting')}</span>
+            <span style={{ fontSize: 12, color: '#fbbf24', fontWeight: 700 }}>{t(lang, 'common.reconnecting')}</span>
           )}
           <input
             type="range"
@@ -182,7 +178,7 @@ export const App: React.FC = () => {
             step={0.05}
             value={muted ? 0 : volume}
             onChange={(e) => handleVolume(Number(e.target.value))}
-            style={{ width: 68, accentColor: '#3b82f6' }}
+            style={{ width: 68, accentColor: '#fbbf24' }}
             aria-label="Volume"
           />
           <button className="pill-btn" onClick={toggleMute} title={muted ? t(lang, 'common.unmute') : t(lang, 'common.mute')}>
@@ -197,43 +193,72 @@ export const App: React.FC = () => {
         </div>
       </header>
 
-      {/* Landing Screen */}
+      {/* Studio Landing Screen with live animated island backdrop */}
       {!roomState && (
-        <main style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
-          <div className="card" style={{ width: '100%', maxWidth: 460, padding: 28, display: 'flex', flexDirection: 'column', gap: 16, textAlign: 'center' }}>
-            <div style={{ display: 'flex', justifyContent: 'center' }}>
-              <Logo size={64} compact />
-            </div>
-            <h1 style={{ fontSize: 28, fontWeight: 800, letterSpacing: '-0.02em' }}>{t(lang, 'app.title')}</h1>
-            <p style={{ color: 'var(--text-secondary)', fontSize: 14, lineHeight: 1.5 }}>{t(lang, 'app.subtitle')}</p>
+        <main className="hero-stage">
+          <div className="hero-board-bg" aria-hidden="true">
+            <MapPreview mode="seafarers" mapId="sf_four_islands" seed={424242} showNumbers />
+          </div>
+          <div className="hero-vignette" aria-hidden="true" />
 
-            <input
-              type="text"
-              placeholder={t(lang, 'common.player_name')}
-              value={playerName}
-              onChange={(e) => setPlayerName(e.target.value)}
-              style={{ padding: '11px 14px', borderRadius: 12, background: 'var(--bg-panel)', border: '1px solid var(--border-strong)', fontSize: 14 }}
-            />
+          <div className="hero-content">
+            <div className="hero-card">
+              <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 4 }}>
+                <Logo size={78} compact />
+              </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-              <button className="primary-btn" onClick={() => handleCreate(false)}>
-                {t(lang, 'common.create_room')}
-              </button>
-              <button className="secondary-btn" onClick={() => handleCreate(true)}>
-                🤖 {t(lang, 'common.solo')}
-              </button>
-            </div>
+              <h1 className="hero-title">
+                Settlers of <span>FRC</span>
+              </h1>
+              <p className="hero-subtitle">{t(lang, 'app.subtitle')}</p>
 
-            <div style={{ display: 'flex', gap: 8, marginTop: 4 }}>
-              <input
-                type="text"
-                placeholder={t(lang, 'common.room_code')}
-                value={joinCode}
-                onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
-                maxLength={6}
-                style={{ flex: 1, padding: '10px 12px', borderRadius: 10, background: 'var(--bg-panel)', border: '1px solid var(--border-subtle)', letterSpacing: '0.1em', textAlign: 'center', fontWeight: 700 }}
-              />
-              <button className="secondary-btn" onClick={handleJoin}>{t(lang, 'common.join_room')}</button>
+              <div className="hero-form">
+                <input
+                  type="text"
+                  className="hero-input"
+                  placeholder={t(lang, 'common.player_name')}
+                  value={playerName}
+                  onChange={(e) => setPlayerName(e.target.value)}
+                  onKeyDown={(e) => e.key === 'Enter' && handleCreate(false)}
+                />
+
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+                  <button className="gold-btn" style={{ height: 48, fontSize: 15 }} onClick={() => handleCreate(false)}>
+                    {t(lang, 'common.create_room')}
+                  </button>
+                  <button className="primary-btn" style={{ height: 48, fontSize: 15 }} onClick={() => handleCreate(true)}>
+                    {t(lang, 'common.solo')}
+                  </button>
+                </div>
+
+                <div className="hero-divider">
+                  <span>{lang === 'he' ? 'או הצטרפי לחדר קיים' : 'or join a room'}</span>
+                </div>
+
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <input
+                    type="text"
+                    className="hero-input code-input"
+                    placeholder={t(lang, 'common.room_code')}
+                    value={joinCode}
+                    onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
+                    onKeyDown={(e) => e.key === 'Enter' && handleJoin()}
+                    maxLength={6}
+                  />
+                  <button className="secondary-btn" style={{ minWidth: 120 }} onClick={handleJoin}>
+                    {t(lang, 'common.join_room')}
+                  </button>
+                </div>
+              </div>
+
+              {/* Unlocked modes showcase strip */}
+              <div className="hero-modes-strip">
+                <span>Base 3–4</span>
+                <span>Expansion 5–6</span>
+                <span>Seafarers</span>
+                <span>Cities & Knights</span>
+                <span>35 Maps</span>
+              </div>
             </div>
           </div>
         </main>
@@ -261,7 +286,7 @@ export const App: React.FC = () => {
                 <span style={{ width: 9, height: 9, borderRadius: '50%', background: activePlayer?.color ?? '#f5b942' }} />
                 <span>{activePlayer?.name} — {t(lang, `phase.${roomState.phase}`)}</span>
                 {remainingSec !== null && (
-                  <span style={{ color: remainingSec <= 15 ? '#ef4444' : '#93c5fd' }}>⏱ {remainingSec}s</span>
+                  <span style={{ color: remainingSec <= 15 ? '#f87171' : '#93c5fd' }}>{remainingSec}s</span>
                 )}
               </div>
 
@@ -308,7 +333,7 @@ export const App: React.FC = () => {
                     const sender = roomState.players.find((p) => p.id === offer.fromPlayerId);
                     return (
                       <div key={offer.id} style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                        <strong style={{ fontSize: 13 }}>🤝 {sender?.name} — {t(lang, 'log.trade_offer')}</strong>
+                        <strong style={{ fontSize: 13 }}>{sender?.name} — {t(lang, 'log.trade_offer')}</strong>
                         <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
                           {t(lang, 'trade.get')}: {ALL_RESOURCES.filter((r) => (offer.offer[r] ?? 0) > 0).map((r) => `${r}:${offer.offer[r]}`).join(', ')}
                           <br />
@@ -365,7 +390,7 @@ export const App: React.FC = () => {
         </>
       )}
 
-      {/* Discard modal when rolling 7 with >7 cards */}
+      {/* Discard modal */}
       {roomState?.phase === 'discard' && (roomState.pendingDiscards[myPlayerId] ?? 0) > 0 && (
         <div className="modal-backdrop">
           <DiscardBox
@@ -380,15 +405,15 @@ export const App: React.FC = () => {
       {/* Victory Modal */}
       {roomState?.phase === 'finished' && roomState.winnerId && (
         <div className="modal-backdrop">
-          <div className="card" style={{ padding: 32, textAlign: 'center', maxWidth: 380, width: '100%' }}>
-            <div style={{ fontSize: 48, marginBottom: 8 }}>🏆</div>
-            <h2 style={{ fontSize: 24, fontWeight: 800, color: '#f5b942', marginBottom: 6 }}>
+          <div className="card" style={{ padding: 34, textAlign: 'center', maxWidth: 400, width: '100%', border: '2px solid rgba(251,191,36,0.55)' }}>
+            <div style={{ fontSize: 52, marginBottom: 8 }}>🏆</div>
+            <h2 style={{ fontSize: 24, fontWeight: 900, color: '#fbbf24', marginBottom: 6 }}>
               {t(lang, 'victory.winner')}
             </h2>
-            <div style={{ fontSize: 20, fontWeight: 700, marginBottom: 20 }}>
+            <div style={{ fontSize: 22, fontWeight: 800, marginBottom: 22 }}>
               {roomState.players.find((p) => p.id === roomState.winnerId)?.name}
             </div>
-            <button className="primary-btn" style={{ width: '100%' }} onClick={handleLeave}>
+            <button className="gold-btn" style={{ width: '100%', padding: 13 }} onClick={handleLeave}>
               {t(lang, 'victory.back_lobby')}
             </button>
           </div>
@@ -410,14 +435,14 @@ const DiscardBox: React.FC<{
   const totalSelected = ALL_RESOURCES.reduce((a, r) => a + (selected[r] ?? 0), 0);
 
   return (
-    <div className="card" style={{ padding: 22, width: 340, display: 'flex', flexDirection: 'column', gap: 12 }}>
+    <div className="card" style={{ padding: 22, width: 350, display: 'flex', flexDirection: 'column', gap: 12 }}>
       <h3 style={{ fontSize: 16, fontWeight: 800 }}>{t(lang, 'phase.discard')} ({totalSelected}/{needed})</h3>
       <div style={{ display: 'flex', gap: 6 }}>
         {ALL_RESOURCES.map((r) => (
           <button
             key={r}
-            className="action-btn"
-            style={{ flex: 1, minWidth: 0 }}
+            className="dock-btn"
+            style={{ flex: 1, minWidth: 0, height: 58 }}
             onClick={() => {
               const cur = selected[r] ?? 0;
               if (cur < hand[r] && totalSelected < needed) {
@@ -432,7 +457,7 @@ const DiscardBox: React.FC<{
           </button>
         ))}
       </div>
-      <button className="primary-btn" disabled={totalSelected !== needed} onClick={() => onSubmit(selected)}>
+      <button className="gold-btn" disabled={totalSelected !== needed} onClick={() => onSubmit(selected)}>
         {t(lang, 'common.confirm')}
       </button>
     </div>
