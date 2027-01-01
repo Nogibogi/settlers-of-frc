@@ -314,3 +314,20 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
   .phase-banner { top: 3px; padding: 2px 12px; font-size: 12px; }
   .offers { top: 34px; }
 }
+
+/* FRC workshop theme */
+:root { --wood: #26344f; --wood-dark: #0f1729; --gold: #ffc533; --green: #1f9d6b; --red: #e23744; --sea: #17324f; --sea-dark: #0a1424; --paper: #f4f7fb; --paper-2: #e2e8f2; --ink: #152038; --ink-soft: #54627c; }
+.card-chip { min-width: 70px; border-radius: 14px; box-shadow: 0 6px 14px rgba(5, 10, 25, .35); transition: transform .15s ease; }
+.card-chip svg { width: 38px; height: 38px; filter: drop-shadow(0 2px 2px rgba(0, 0, 0, .35)); }
+button:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+
+/* Robotics shell */
+.app-shell { background: #0c1220 repeating-linear-gradient(0deg, transparent 0 39px, rgba(94,231,255,.07) 39px 40px), repeating-linear-gradient(90deg, #0c1220 0 39px, #17233a 39px 40px); }
+.topbar { background: linear-gradient(#2c374b, #161e2e); border-bottom: 6px solid; border-image: repeating-linear-gradient(135deg, #ffc533 0 12px, #141b29 12px 24px) 6; }
+.btn { border-radius: 6px; border-color: #222a38; text-transform: uppercase; }
+.player, .log, .modal { background-color: #e9eef5; border: 3px solid #7f8b9d; border-radius: 8px; box-shadow: inset 0 0 0 2px #fff, 0 8px 20px rgba(0,0,0,.4); }
+.log h4, .modal-head { background: #1c2638; color: #5ee7ff; border-radius: 4px; padding: 8px 12px; }
+.board-stage { border: 8px solid #8b97a8; border-top-color: #e23744; border-bottom-color: #2869e6; border-radius: 10px; }
+.dice > svg { animation: gearspin .6s steps(8); }
+@keyframes gearspin { from { transform: rotate(-360deg) scale(.6); } }
+@media (prefers-reduced-motion: reduce) { .dice > svg { animation: none; } }

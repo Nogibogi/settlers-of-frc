@@ -2,7 +2,7 @@ import React from 'react';
 import type { Card } from '@settlers-frc/shared';
 
 export const CARD_COLOR: Record<Card, string> = {
-  wood: '#2f7d46', brick: '#c4552f', sheep: '#86b83a', wheat: '#e3a81f', ore: '#69798c',
+  wood: '#2f6b50', brick: '#b65a34', sheep: '#5fa84c', wheat: '#b5362c', ore: '#5a708c',
   cloth: '#b5457a', coin: '#c98a12', paper: '#8a6bbf',
 };
 
@@ -12,51 +12,23 @@ export const ResourceShape: React.FC<{ type: Card | 'back' }> = ({ type }) => {
   switch (type) {
     case 'wood':
       return (
-        <g {...line}>
-          <path d="M3 17 L15 9 a3 4 55 0 1 5 6 L9 22 Z" fill="#9b6131" />
-          <ellipse cx="6" cy="19.5" rx="3" ry="3.6" transform="rotate(-35 6 19.5)" fill="#e9bd7e" />
-          <path d="M3 9 L13 3 a3 4 55 0 1 5 6 L8 15 Z" fill="#b9773d" />
-          <ellipse cx="5.6" cy="12" rx="3" ry="3.6" transform="rotate(-35 5.6 12)" fill="#f2cd92" />
-        </g>
+        <g transform="scale(.24)"><rect x="5" y="18" width="90" height="30" rx="13" fill="#e23744" stroke="#1b2130" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round"/><path d="M12 40H88" stroke="#a71d2a" strokeWidth="7" strokeLinecap="round"/><path d="M15 26H70" stroke="#fff" strokeOpacity=".55" strokeWidth="5" strokeLinecap="round"/><path d="M31 21v24M69 21v24" stroke="#fff" strokeWidth="2" strokeDasharray="3 4"/><rect x="5" y="54" width="90" height="30" rx="13" fill="#2869e6" stroke="#1b2130" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round"/><path d="M12 76H88" stroke="#17429c" strokeWidth="7" strokeLinecap="round"/><path d="M15 62H70" stroke="#fff" strokeOpacity=".55" strokeWidth="5" strokeLinecap="round"/><path d="M31 57v24M69 57v24" stroke="#fff" strokeWidth="2" strokeDasharray="3 4"/><text x="50" y="41" textAnchor="middle" fontWeight="900" fontSize="23" fill="#fff" stroke="#111" strokeWidth="1">5987</text><text x="50" y="77" textAnchor="middle" fontWeight="900" fontSize="23" fill="#fff" stroke="#111" strokeWidth="1">5987</text></g>
       );
     case 'brick':
       return (
-        <g {...line} fill="#d9603a">
-          <path d="M7 4 H18 V11 H7 Z" />
-          <path d="M1.5 12 H12 V20 H1.5 Z" />
-          <path d="M12.5 12 H22.5 V20 H12.5 Z" fill="#c34d2a" />
-          <path d="M9 6.5 h6 M4 15 h4 M15 15 h4" stroke="#ffb59a" />
-        </g>
+        <g transform="scale(.24)"><path d="M22 24V12h14v12M64 24V12h14v12" fill="#c9d1da" stroke="#1b2130" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round"/><rect x="10" y="22" width="80" height="68" rx="9" fill="#2a303c" stroke="#1b2130" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round"/><rect x="10" y="40" width="80" height="34" fill="#ffc533" stroke="#1b2130" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round"/><path d="M55 42L38 60H50L45 73L63 53H51Z" fill="#1b2130"/><path d="M22 31h12M28 25v12M66 31h12" stroke="#fff" strokeWidth="4"/></g>
       );
     case 'sheep':
       return (
-        <g {...line}>
-          <path d="M8 17 v5 M15 17 v5" strokeWidth="2.4" />
-          <path d="M4 16 a4 4 0 0 1 0-7 a4.5 4.5 0 0 1 7-4 a4.5 4.5 0 0 1 7 3 a4.5 4.5 0 0 1-2 9 Z" fill="#fffdf5" />
-          <ellipse cx="18.5" cy="12" rx="3.6" ry="4.4" fill="#4a3a30" />
-          <circle cx="19.6" cy="10.6" r=".9" fill="#fff" stroke="none" />
-        </g>
+        <g transform="scale(.24)"><path d="M20 96Q20 64 50 64Q80 64 80 96Z" fill="#2869e6" stroke="#1b2130" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round"/><circle cx="50" cy="40" r="27" fill="#f2bd8e" stroke="#1b2130" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round"/><path d="M22 40Q18 8 50 10Q84 8 78 42Q68 22 50 26Q34 30 22 40Z" fill="#6b3f22" stroke="#1b2130" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round"/><g fill="#cdefff" fillOpacity=".8" stroke="#1b2130" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round"><rect x="29" y="36" width="18" height="13" rx="5"/><rect x="53" y="36" width="18" height="13" rx="5"/></g><path d="M47 41h6" stroke="#1b2130" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round"/><circle cx="38" cy="43" r="3" fill="#1b2130"/><circle cx="62" cy="43" r="3" fill="#1b2130"/><path d="M41 56Q50 63 59 56" fill="none" stroke="#1b2130" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round"/><circle cx="50" cy="82" r="9" fill="#ffc533" stroke="#1b2130" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round"/><path d="M82 92L90 62M84 58a9 9 0 1 0 14 5" fill="none" stroke="#c9d1da" strokeWidth="7" strokeLinecap="round"/><rect x="27" y="33" width="46" height="19" rx="8" fill="#ffe14d" fillOpacity=".35" stroke="#f2a900" strokeWidth="4" /></g>
       );
     case 'wheat':
       return (
-        <g {...line} fill="#ffd23f">
-          <path d="M12 23 V8" fill="none" strokeWidth="1.8" />
-          <ellipse cx="12" cy="4.5" rx="2.4" ry="3.8" />
-          {[9, 13.5, 18].map((y) => (
-            <g key={y}>
-              <ellipse cx="7.8" cy={y} rx="4" ry="2.2" transform={`rotate(38 7.8 ${y})`} />
-              <ellipse cx="16.2" cy={y} rx="4" ry="2.2" transform={`rotate(-38 16.2 ${y})`} />
-            </g>
-          ))}
-        </g>
+        <g transform="scale(.24)"><path d="M12 24Q50 4 88 24L52 94Q50 97 48 94Z" fill="#ffd04a" stroke="#1b2130" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round"/><path d="M8 24Q50 -2 92 24L86 35Q50 14 14 35Z" fill="#d98b35" stroke="#1b2130" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round"/><g fill="#d23b2b" stroke="#8f2016" strokeWidth="3"><circle cx="35" cy="43" r="9"/><circle cx="64" cy="40" r="9"/><circle cx="51" cy="66" r="9"/></g><path d="M47 35l5 4M60 56l6 2M40 59l3 6" stroke="#3f8f3f" strokeWidth="5" strokeLinecap="round"/></g>
       );
     case 'ore':
       return (
-        <g {...line}>
-          <path d="M2 18 L6 8 L12 5 L14 14 L10 21 Z" fill="#8b9bb0" />
-          <path d="M12 5 L20 9 L22 18 L16 21 L14 14 Z" fill="#5f6f86" />
-          <path d="M6 8 L12 5 L14 14 L8 13 Z" fill="#c8d4e2" />
-        </g>
+        <g transform="scale(.24)"><g transform="translate(34 34) rotate(-24)"><rect x="-9" y="-4" width="18" height="50" rx="4" fill="#b9c4d2" stroke="#1b2130" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round"/><path d="M-9 14L9 8" stroke="#647084" strokeWidth="3"/><path d="M-9 22L9 16" stroke="#647084" strokeWidth="3"/><path d="M-9 30L9 24" stroke="#647084" strokeWidth="3"/><path d="M-9 38L9 32" stroke="#647084" strokeWidth="3"/><path d="M-9 46L9 40" stroke="#647084" strokeWidth="3"/><path d="M-22 -18L-11 -30H11L22 -18V-4H-22Z" fill="#dfe6ef" stroke="#1b2130" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round"/><path d="M-9 -29V-5M9 -29V-5" stroke="#8a96a8" strokeWidth="3"/></g><g transform="translate(68 48) rotate(22)"><rect x="-9" y="-4" width="18" height="50" rx="4" fill="#b9c4d2" stroke="#1b2130" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round"/><path d="M-9 14L9 8" stroke="#647084" strokeWidth="3"/><path d="M-9 22L9 16" stroke="#647084" strokeWidth="3"/><path d="M-9 30L9 24" stroke="#647084" strokeWidth="3"/><path d="M-9 38L9 32" stroke="#647084" strokeWidth="3"/><path d="M-9 46L9 40" stroke="#647084" strokeWidth="3"/><path d="M-22 -18L-11 -30H11L22 -18V-4H-22Z" fill="#dfe6ef" stroke="#1b2130" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round"/><path d="M-9 -29V-5M9 -29V-5" stroke="#8a96a8" strokeWidth="3"/></g></g>
       );
     case 'cloth':
       return (
@@ -109,19 +81,14 @@ export const DiceFace: React.FC<{ value: number; size?: number; accent?: boolean
     6: [[7, 6.5], [17, 6.5], [7, 12], [17, 12], [7, 17.5], [17, 17.5]],
   };
   return (
-    <svg width={size} height={size} viewBox="0 0 24 24" style={{ filter: 'drop-shadow(0 2px 3px rgba(0,0,0,0.4))' }}>
-      <rect
-        x="1.5"
-        y="1.5"
-        width="21"
-        height="21"
-        rx="4.5"
-        fill={accent ? '#d23b2b' : '#fff6dc'}
-        stroke={accent ? '#7f1d1d' : '#8a6a3f'}
-        strokeWidth="1.5"
-      />
+    <svg width={size} height={size} viewBox="0 0 24 24" style={{ filter: 'drop-shadow(0 3px 3px rgba(0,0,0,0.5))' }}>
+      <rect x="1" y="1" width="22" height="22" rx="4" fill={accent ? '#a51f2d' : '#aeb9c8'} stroke="#222a38" strokeWidth="1.2" />
+      <rect x="3.5" y="3.5" width="17" height="17" rx="2" fill="#141b29" stroke="#eef3f8" strokeWidth="0.5" />
+      {[[2.6, 2.6], [21.4, 2.6], [2.6, 21.4], [21.4, 21.4]].map(([x, y], i) => (
+        <circle key={`s${i}`} cx={x} cy={y} r="0.9" fill="#3b4556" />
+      ))}
       {(pips[value] ?? pips[1]).map(([cx, cy], i) => (
-        <circle key={i} cx={cx} cy={cy} r="2.1" fill={accent ? '#f8fafc' : '#1e293b'} />
+        <circle key={i} cx={cx} cy={cy} r="2" fill={accent ? '#ffd0d0' : '#5ee7ff'} stroke={accent ? '#ff4d5e' : '#0aa5c9'} strokeWidth="0.8" />
       ))}
     </svg>
   );
